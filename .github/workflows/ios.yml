@@ -62,15 +62,46 @@ jobs:
           test "$(find Assets/Texture2D -type f | wc -l)" -gt 0
           df -h /
 
-      # No Library cache: it is 4+ GB and the hosted runner does not have
-      # enough free disk for the cache + assets + Xcode DerivedData.
+      # Unity Hub 4 (installed by GameCI on macOS) no longer supports the
+      # headless install command, so the editor and the iOS module are
+      # installed directly from Unity's official packages.
+      - name: Install Unity 6000.6.11f1 + iOS module
+        run: |
+          set -euo pipefail
+          CHANGESET=34837772f4f8
+          BASE="https://download.unity3d.com/download_unity/$CHANGESET"
+          curl -L --fail --retry 5 --retry-delay 3 -o "$RUNNER_TEMP/Unity.pkg" \
+            "$BASE/MacEditorInstaller/Unity.pkg"
+          sudo installer -pkg "$RUNNER_TEMP/Unity.pkg" -target /
+          rm -f "$RUNNER_TEMP/Unity.pkg"
+          curl -L --fail --retry 5 --retry-delay 3 -o "$RUNNER_TEMP/iOS.pkg" \
+            "$BASE/MacEditorTargetInstaller/UnitySetup-iOS-Support-for-Editor-6000.6.11f1.pkg"
+          sudo installer -pkg "$RUNNER_TEMP/iOS.pkg" -target /
+          rm -f "$RUNNER_TEMP/iOS.pkg"
+          ls -la /Applications/Unity/Hub/Editor/
+          df -h /
+
+      - name: Activate Unity license
+        run: |
+          set -euo pipefail
+          sudo mkdir -p "/Library/Application Support/Unity"
+          printf '%s' "$UNITY_LICENSE" | sudo tee "/Library/Application Support/Unity/Unity_lic.ulf" > /dev/null
+          sudo chmod 644 "/Library/Application Support/Unity/Unity_lic.ulf"
+          echo "license bytes: $(sudo wc -c < "/Library/Application Support/Unity/Unity_lic.ulf")"
+
       - name: Build Unity iOS project
-        uses: game-ci/unity-builder@v4
-        with:
-          unityVersion: auto
-          targetPlatform: iOS
-          buildMethod: BuildiOS.Build
-          allowDirtyBuild: true
+        run: |
+          set -euo pipefail
+          UNITY="/Applications/Unity/Hub/Editor/6000.6.11f1/Unity.app/Contents/MacOS/Unity"
+          test -x "$UNITY"
+          code=0
+          "$UNITY" -batchmode -nographics -quit \
+            -projectPath "$GITHUB_WORKSPACE" \
+            -executeMethod BuildiOS.Build \
+            -logFile "$RUNNER_TEMP/unity-build.log" || code=$?
+          tail -n 120 "$RUNNER_TEMP/unity-build.log" || true
+          df -h /
+          exit $code
 
       - name: Compile Xcode project (unsigned)
         run: |
