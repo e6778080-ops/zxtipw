@@ -72,8 +72,11 @@ jobs:
           set -euo pipefail
           CHANGESET=34837772f4f8
           BASE="https://download.unity3d.com/download_unity/$CHANGESET"
+          # Native Apple Silicon editor (the Intel one runs under Rosetta).
           curl -L --fail --retry 5 --retry-delay 3 -o "$RUNNER_TEMP/Unity.pkg" \
-            "$BASE/MacEditorInstaller/Unity.pkg"
+            "$BASE/MacEditorInstallerArm64/Unity-6000.6.11f1.pkg" \
+          || curl -L --fail --retry 5 --retry-delay 3 -o "$RUNNER_TEMP/Unity.pkg" \
+            "$BASE/MacEditorInstallerArm64/Unity.pkg"
           sudo installer -pkg "$RUNNER_TEMP/Unity.pkg" -target /
           rm -f "$RUNNER_TEMP/Unity.pkg"
           curl -L --fail --retry 5 --retry-delay 3 -o "$RUNNER_TEMP/iOS.pkg" \
@@ -136,13 +139,22 @@ jobs:
         run: |
           set -euo pipefail
           test -x "$UNITY"
-          code=0
-          "$UNITY" -batchmode -nographics -quit \
-            -projectPath "$GITHUB_WORKSPACE" \
-            -buildTarget iOS \
-            -executeMethod BuildiOS.Build \
-            -logFile "$RUNNER_TEMP/unity-build.log" || code=$?
-          tail -n 200 "$RUNNER_TEMP/unity-build.log" || true
+          LOG="$RUNNER_TEMP/unity-build.log"
+          code=1
+          for attempt in 1 2; do
+            echo "Build Unity : essai $attempt"
+            rm -rf "$GITHUB_WORKSPACE/build/iOS"
+            code=0
+            "$UNITY" -batchmode -nographics -quit \
+              -projectPath "$GITHUB_WORKSPACE" \
+              -buildTarget iOS \
+              -executeMethod BuildiOS.Build \
+              -logFile "$LOG" || code=$?
+            cp "$LOG" "$RUNNER_TEMP/unity-build-$attempt.log" || true
+            [ "$code" -eq 0 ] && break
+            grep -n -B5 -A5 -E 'error CS|Failed to write|Assertion failed|Exception|[Cc]orrupt' "$LOG" | head -n 150 || true
+          done
+          tail -n 200 "$LOG" || true
           df -h /
           exit $code
 
@@ -197,5 +209,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: unity-build-log
-          path: ${{ runner.temp }}/unity-build.log
+          path: ${{ runner.temp }}/unity-build*.log
           if-no-files-found: ignore
