@@ -297,6 +297,81 @@ jobs:
           done < "$LIST"
           exit $code
 
+      # UnityLinker crashes with a NullReferenceException in
+      # ResolveFromAssemblyStep.ProcessExecutable when a root assembly is
+      # flagged as an EXE (no IMAGE_FILE_DLL bit) but has no entry point.
+      # This happens with decompiled/rebuilt plugin DLLs. Those DLLs are
+      # detected from their PE header and flagged as libraries.
+      - name: Fix plugin DLLs flagged as EXE
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os, struct
+
+          def rva_to_off(rva, sections):
+              for va, vs, raw_ptr, raw_size in sections:
+                  if va <= rva < va + max(vs, raw_size):
+                      return rva - va + raw_ptr
+              return None
+
+          def check(path):
+              with open(path, "rb") as f:
+                  data = bytearray(f.read())
+              if data[:2] != b"MZ" or len(data) < 0x40:
+                  return None
+              pe = struct.unpack_from("<I", data, 0x3C)[0]
+              if data[pe:pe + 4] != b"PE\0\0":
+                  return None
+              nsec = struct.unpack_from("<H", data, pe + 6)[0]
+              opt_size = struct.unpack_from("<H", data, pe + 20)[0]
+              chars_off = pe + 22
+              chars = struct.unpack_from("<H", data, chars_off)[0]
+              opt = pe + 24
+              magic = struct.unpack_from("<H", data, opt)[0]
+              dd = opt + (96 if magic == 0x10B else 112)
+              clr_rva = struct.unpack_from("<I", data, dd + 14 * 8)[0]
+              if clr_rva == 0:
+                  return None  # native DLL, not concerned
+              sec_tbl = opt + opt_size
+              sections = []
+              for i in range(nsec):
+                  o = sec_tbl + i * 40
+                  vs, va, rs, rp = struct.unpack_from("<IIII", data, o + 8)
+                  sections.append((va, vs, rp, rs))
+              clr_off = rva_to_off(clr_rva, sections)
+              if clr_off is None:
+                  return None
+              entry = struct.unpack_from("<I", data, clr_off + 20)[0]
+              is_dll = bool(chars & 0x2000)
+              return data, chars_off, chars, is_dll, entry
+
+          fixed = 0
+          total = 0
+          for root, _, files in os.walk("Assets"):
+              for name in files:
+                  if not name.lower().endswith(".dll"):
+                      continue
+                  path = os.path.join(root, name)
+                  try:
+                      res = check(path)
+                  except Exception as e:
+                      print("PEFIX: illisible", path, e)
+                      continue
+                  if res is None:
+                      continue
+                  total += 1
+                  data, chars_off, chars, is_dll, entry = res
+                  if not is_dll and entry == 0:
+                      struct.pack_into("<H", data, chars_off, chars | 0x2000)
+                      with open(path, "wb") as f:
+                          f.write(data)
+                      fixed += 1
+                      print("PEFIX: corrige (EXE sans entry point ->DLL):", path)
+                  elif not is_dll:
+                      print("PEFIX: EXE avec entry point (laisse tel quel):", path)
+          print("PEFIX: %d DLL gerees analysees, %d corrigees" % (total, fixed))
+          PY
+
       - name: Build Unity iOS project
         run: |
           set -euo pipefail
@@ -309,6 +384,7 @@ jobs:
             -logFile "$LOG" || code=$?
           if [ "$code" -ne 0 ]; then
             grep -n -A3 -E 'error CS|not supported|Failed to write|Assertion failed|Invalid texture' "$LOG" | head -n 100 || true
+            grep -n -A6 -E 'Fatal error in Unity CIL Linker' "$LOG" | head -n 40 || true
           fi
           tail -n 120 "$LOG" || true
           exit $code
