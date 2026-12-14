@@ -1,0 +1,50 @@
+using System.Collections;
+using UnityEngine;
+using UnityEngine.UI;
+
+public partial class Gameovers : MonoBehaviour
+{
+	public GameObject Scene1;
+	public GameObject Scene2;
+	public GameObject Scene3;
+	public GameObject Scene4;
+	public Animation RoboAnim;
+	public GameObject Sensors;
+	public GameObject GrannyCar;
+	public Transform Car;
+	public Transform CarRepos;
+	public Animation Door;
+	public GameObject GrannyThere;
+	public GameObject Granpa;
+	public Transform PosGrannyStairs;
+	public Transform PosGrannyEnd_Backyard;
+	public Transform PosGrannyEnd_Attic;
+	public Transform PosGrandpaStairs;
+	public Transform PosGrandpaEnd_Basement;
+	public Transform PosGrandpaEnd_Basement_2;
+	public Transform PosGrandpaEnd_Backyard;
+	public Transform PosGrandpaEnd_Garage;
+	public Transform PosGrandpaEnd_Robot;
+	public GameObject BG;
+	public GameObject OldB;
+	public bool Fadin;
+	public Image Black;
+	public Color BlackColor;
+	public bool AbleBlack;
+	public float Speed;
+	public float Speed2;
+	public GameObject TextEnd;
+	public GameObject BGN;
+	public GameObject MainUIElem;
+	public GameObject MomSpiderDeactivate;
+	public Transform HeadAtticGO;
+	public Transform HeadGarageGO;
+	public Transform HeadBasementGO;
+	public Transform HeadBasementGO_2;
+	public Transform HeadRobotGO;
+	public Transform HeadBackyardGO;
+	public Renderer[] GrannyWPs;
+	public GameObject Oldteeth;
+	public GameObject Creepyteeth;
+	public ScreenEffects SE;
+}
