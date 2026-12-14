@@ -4,11 +4,12 @@ Un IPA ne peut **pas** être compilé sous Windows : il faut Unity + Xcode sur m
 Le workflow `.github/workflows/ios.yml` fait tout sur un runner macOS GitHub :
 
 1. récupère le projet (dépôt privé) ;
-2. restaure les gros assets (textures/meshes/audio, 1,4 Go) depuis la release
-   `assets-v1.0.1` du même dépôt, avec le token du workflow ;
-3. Unity génère le projet Xcode iOS (IL2CPP) ;
-4. `xcodebuild` compile l'application sans signature ;
-5. l'artefact **`GrannyLegacy-unsigned-ipa`** est téléchargeable dans l'onglet
+2. libère de l'espace disque sur le runner (Android, dotnet, vieux Xcode) ;
+3. restaure les gros assets (textures/meshes/audio, 1,4 Go) depuis la release
+   publique du projet d'origine (`Wave351/GrannyLegacy-Decompile`, tag `v1.0.1`) ;
+4. Unity génère le projet Xcode iOS (IL2CPP) ;
+5. `xcodebuild` compile l'application sans signature ;
+6. l'artefact **`GrannyLegacy-unsigned-ipa`** est téléchargeable dans l'onglet
    *Actions* du dépôt.
 
 L'IPA produit n'est **pas signé** (aucun compte Apple n'est fourni au runner).
@@ -23,8 +24,12 @@ comme n'importe quel IPA non signé.
 - Branche : `main`
 - Secrets déjà configurés : **`UNITY_LICENSE`** (licence Unity Personal de ce PC)
 - Les dossiers `Assets/Texture2D`, `Assets/Mesh`, `Assets/AudioClip` (1,6 Go)
-  ne sont pas dans Git : ils sont dans la release **`assets-v1.0.1`**.
+  ne sont pas dans Git : le workflow télécharge le pack public
+  `GrannyLegacyDecompile-v1.0.1-Assets.zip` depuis la release de
+  `Wave351/GrannyLegacy-Decompile`.
 - `Library/`, `Temp/`, `Logs/`, `UserSettings/`, `build/` sont ignorés.
+- Le cache `Library` est volontairement désactivé : le disque du runner macOS
+  est trop petit pour le cache + les assets + `DerivedData`.
 
 > Le runner GitHub est gratuit pour les dépôts **publics**. Ce dépôt étant
 > **privé**, chaque build macOS consomme des minutes facturées ×10
@@ -79,8 +84,8 @@ git commit -m "description du changement"
 git push
 ```
 
-Si les assets lourds changent, recréer le ZIP et remplacer l'asset de la release
-`assets-v1.0.1` (`gh release upload assets-v1.0.1 <fichier.zip> --clobber`).
+Si les assets lourds changent, il faudra un nouveau pack (ZIP) accessible par
+le workflow et mettre à jour son URL dans `.github/workflows/ios.yml`.
 
 ---
 
@@ -124,8 +129,10 @@ ou via AltServer sur le PC.
 - **Licence / activation** : le secret `UNITY_LICENSE` doit contenir tout le XML
   de `C:\ProgramData\Unity\Unity_lic.ulf`. En cas d'échec, ajouter aussi les
   secrets `UNITY_EMAIL` et `UNITY_PASSWORD` du compte Unity.
-- **Assets manquants** : vérifier que la release `assets-v1.0.1` contient bien
-  `GrannyLegacyDecompile-v1.0.1-Assets.zip` et qu'elle est publiée (pas draft).
+- **Assets manquants** : vérifier que l'URL du pack d'assets dans
+  `.github/workflows/ios.yml` est encore valide (release publique `v1.0.1`).
+- **`No space left on device` / unzip 50** : l'étape *Free disk space* doit
+  s'exécuter avant l'extraction des assets.
 - **`Unity-iPhone.xcodeproj` introuvable** : consulter le log de l'étape
   *Build Unity iOS project*.
 - **Signature** : l'IPA est volontairement non signé ; l'erreur d'installation

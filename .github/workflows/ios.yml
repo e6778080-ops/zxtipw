@@ -54,7 +54,9 @@ jobs:
           curl -L --fail --retry 5 --retry-delay 3 --retry-all-errors \
             -o "$RUNNER_TEMP/assets.zip" \
             "https://github.com/Wave351/GrannyLegacy-Decompile/releases/download/v1.0.1/GrannyLegacyDecompile-v1.0.1-Assets.zip"
-          unzip -q -o "$RUNNER_TEMP/assets.zip" -d .
+          # Info-ZIP unzip fails on the accented filenames of this archive
+          # ("write error (disk full?)" on Lysror.png), macOS ditto does not.
+          ditto -x -k "$RUNNER_TEMP/assets.zip" . || tar -xf "$RUNNER_TEMP/assets.zip" -C .
           rm -f "$RUNNER_TEMP/assets.zip"
           echo "Texture2D files: $(find Assets/Texture2D -type f | wc -l)"
           test "$(find Assets/Texture2D -type f | wc -l)" -gt 0
