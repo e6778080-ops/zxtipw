@@ -1,0 +1,28 @@
+# Unity generated folders / files
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Bb]uild/
+/[Bb]uilds/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+*.csproj
+*.sln
+*.suo
+*.user
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+sysinfo.txt
+crashlytics-build.properties
+
+# Very heavy imported assets (1.6 GB). The CI workflow restores them from the
+# "GrannyLegacyDecompile-v1.0.1-Assets.zip" release asset (ASSET_PACK_URL),
+# and they are already present in the local project.
+/Assets/Texture2D/
+/Assets/Mesh/
+/Assets/AudioClip/

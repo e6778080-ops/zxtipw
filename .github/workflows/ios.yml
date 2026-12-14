@@ -1,0 +1,92 @@
+name: Build iOS IPA (unsigned)
+
+# Windows cannot compile an IPA: this workflow runs Unity + Xcode on a macOS
+# GitHub runner and returns an unsigned .ipa. You then sign/install it with
+# Sideloadly or AltStore using your Apple ID (see iOS-BUILD.md).
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  ios-ipa:
+    name: Unity iOS -> Xcode -> IPA
+    runs-on: macos-15
+    timeout-minutes: 180
+    env:
+      UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+      UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+      UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+      UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # The 1.4 GB of imported textures/meshes/audio are kept out of Git.
+      # They are the public asset pack released by the original decompile
+      # project (Wave351/GrannyLegacy-Decompile), downloaded server-side.
+      - name: Restore heavy game assets (public release)
+        run: |
+          set -euo pipefail
+          curl -L --fail --retry 5 --retry-delay 3 --retry-all-errors \
+            -o "$RUNNER_TEMP/assets.zip" \
+            "https://github.com/Wave351/GrannyLegacy-Decompile/releases/download/v1.0.1/GrannyLegacyDecompile-v1.0.1-Assets.zip"
+          unzip -q -o "$RUNNER_TEMP/assets.zip" -d .
+          echo "Texture2D files: $(find Assets/Texture2D -type f | wc -l)"
+          test "$(find Assets/Texture2D -type f | wc -l)" -gt 0
+
+      - name: Cache Library
+        uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library-iOS-${{ hashFiles('ProjectSettings/ProjectVersion.txt', 'Packages/packages-lock.json') }}-${{ github.run_id }}
+          restore-keys: |
+            Library-iOS-${{ hashFiles('ProjectSettings/ProjectVersion.txt', 'Packages/packages-lock.json') }}-
+
+      - name: Build Unity iOS project
+        uses: game-ci/unity-builder@v4
+        with:
+          unityVersion: auto
+          targetPlatform: iOS
+          buildMethod: BuildiOS.Build
+          allowDirtyBuild: true
+
+      - name: Compile Xcode project (unsigned)
+        run: |
+          set -euo pipefail
+          cd build/iOS
+          if xcodebuild -list -project Unity-iPhone.xcodeproj | grep -q "Unity-iPhone"; then
+            TARGET_FLAG="-scheme Unity-iPhone"
+          else
+            TARGET_FLAG="-target Unity-iPhone"
+          fi
+          xcodebuild -project Unity-iPhone.xcodeproj $TARGET_FLAG \
+            -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package unsigned IPA
+        run: |
+          set -euo pipefail
+          APP="$RUNNER_TEMP/DerivedData/Build/Products/Release-iphoneos/Unity-iPhone.app"
+          test -d "$APP"
+          mkdir -p "$RUNNER_TEMP/Payload"
+          cp -R "$APP" "$RUNNER_TEMP/Payload/"
+          cd "$RUNNER_TEMP"
+          rm -f GrannyLegacy-unsigned.ipa
+          zip -qry GrannyLegacy-unsigned.ipa Payload
+          ls -lh GrannyLegacy-unsigned.ipa
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: GrannyLegacy-unsigned-ipa
+          path: ${{ runner.temp }}/GrannyLegacy-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 30
