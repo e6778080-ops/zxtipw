@@ -17,10 +17,8 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 180
     env:
-      UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
       UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
       UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
-      UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
 
     steps:
       - name: Checkout
@@ -102,8 +100,9 @@ jobs:
           echo "UNITY=$UNITY" >> "$GITHUB_ENV"
           df -h /
 
-      # A .ulf file is bound to the machine that created it, so the runner has
-      # to activate online with the Unity account.
+      # Activation par le Unity Licensing Client (licence Personal du compte),
+      # avec repli sur l'activation par l'editeur (email/mot de passe).
+      # Le chemin du client est detecte car il varie selon la version d'Unity.
       - name: Activate Unity license
         run: |
           set -euo pipefail
@@ -111,27 +110,36 @@ jobs:
             echo "::error::Secrets UNITY_EMAIL et UNITY_PASSWORD manquants"
             exit 1
           fi
-          SERIAL="${UNITY_SERIAL:-}"
-          if [ -z "$SERIAL" ]; then
-            SERIAL="$(printf '%s' "${UNITY_LICENSE:-}" \
-              | sed -n 's/.*<DeveloperData Value="\([^"]*\)".*/\1/p' \
-              | head -n 1 | base64 --decode | tail -c +5)"
-          fi
-          ARGS=(-batchmode -nographics -quit -username "$UNITY_EMAIL" -password "$UNITY_PASSWORD")
-          if [ -n "$SERIAL" ]; then
-            echo "::add-mask::$SERIAL"
-            ARGS+=(-serial "$SERIAL")
+          EDITOR_ROOT="${UNITY%/Unity.app/Contents/MacOS/Unity}"
+          LC="$(find "$EDITOR_ROOT" -type f -name 'Unity.Licensing.Client' -print -quit 2>/dev/null || true)"
+          ok=0
+          if [ -n "$LC" ]; then
+            echo "Licensing client: $LC"
+            for attempt in 1 2 3; do
+              if "$LC" --activate-all --username "$UNITY_EMAIL" --password "$UNITY_PASSWORD" --include-personal; then
+                ok=1
+                break
+              fi
+              echo "Activation (client) echouee (essai $attempt)"
+              sleep 20
+            done
           else
-            echo "::warning::Aucun serial (UNITY_SERIAL vide, UNITY_LICENSE absente) : activation avec email/mot de passe seulement"
+            echo "::warning::Unity.Licensing.Client introuvable, repli sur l'editeur"
           fi
-          for attempt in 1 2 3; do
-            if "$UNITY" "${ARGS[@]}" -logFile -; then
-              exit 0
-            fi
-            echo "Activation echouee (essai $attempt)"
-            sleep 30
-          done
-          exit 1
+          if [ "$ok" -ne 1 ]; then
+            for attempt in 1 2; do
+              if "$UNITY" -batchmode -nographics -quit \
+                -username "$UNITY_EMAIL" \
+                -password "$UNITY_PASSWORD" \
+                -logFile -; then
+                ok=1
+                break
+              fi
+              echo "Activation (editeur) echouee (essai $attempt)"
+              sleep 20
+            done
+          fi
+          [ "$ok" -eq 1 ] || { echo "::error::Activation de la licence Unity impossible"; exit 1; }
 
       # iOS cannot include BC6H (HDR lightmaps) nor BC7 (e.g. "BC7 compressed
       # textures are not supported when publishing to iPhone"). Convert both:
