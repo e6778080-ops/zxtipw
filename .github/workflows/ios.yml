@@ -65,8 +65,8 @@ jobs:
       # Unity Hub 4 (installed by GameCI on macOS) no longer supports the
       # headless install command, so the editor and the iOS module are
       # installed directly from Unity's official packages.
-      # NOTE: these .pkg files install into /Applications/Unity/ (not into
-      # /Applications/Unity/Hub/Editor/<version>/, which only Unity Hub creates).
+      # The .pkg files may install into /Applications/Unity/ or into
+      # /Applications/Unity/Unity-<version>/, so the paths are detected.
       - name: Install Unity 6000.6.11f1 + iOS module
         run: |
           set -euo pipefail
@@ -80,10 +80,23 @@ jobs:
             "$BASE/MacEditorTargetInstaller/UnitySetup-iOS-Support-for-Editor-6000.6.11f1.pkg"
           sudo installer -pkg "$RUNNER_TEMP/iOS.pkg" -target /
           rm -f "$RUNNER_TEMP/iOS.pkg"
-          ls -la /Applications/Unity/
-          ls -la /Applications/Unity/PlaybackEngines/
-          test -x /Applications/Unity/Unity.app/Contents/MacOS/Unity
-          test -d /Applications/Unity/PlaybackEngines/iOSSupport
+
+          UNITY="$(find /Applications/Unity -type f -path '*/Unity.app/Contents/MacOS/Unity' -print -quit)"
+          test -n "$UNITY"
+          EDITOR_ROOT="${UNITY%/Unity.app/Contents/MacOS/Unity}"
+          IOS_SUPPORT="$(find /Applications/Unity* -type d -path '*/PlaybackEngines/iOSSupport' -print -quit)"
+          echo "Unity: $UNITY"
+          echo "iOSSupport: $IOS_SUPPORT"
+          if [ -z "$IOS_SUPPORT" ]; then
+            echo "iOSSupport introuvable"
+            find /Applications/Unity* -maxdepth 4 -type d
+            exit 1
+          fi
+          if [ ! -d "$EDITOR_ROOT/PlaybackEngines/iOSSupport" ]; then
+            sudo mkdir -p "$EDITOR_ROOT/PlaybackEngines"
+            sudo ln -s "$IOS_SUPPORT" "$EDITOR_ROOT/PlaybackEngines/iOSSupport"
+          fi
+          echo "UNITY=$UNITY" >> "$GITHUB_ENV"
           df -h /
 
       - name: Activate Unity license
@@ -97,14 +110,14 @@ jobs:
       - name: Build Unity iOS project
         run: |
           set -euo pipefail
-          UNITY="/Applications/Unity/Unity.app/Contents/MacOS/Unity"
           test -x "$UNITY"
           code=0
           "$UNITY" -batchmode -nographics -quit \
             -projectPath "$GITHUB_WORKSPACE" \
+            -buildTarget iOS \
             -executeMethod BuildiOS.Build \
             -logFile "$RUNNER_TEMP/unity-build.log" || code=$?
-          tail -n 120 "$RUNNER_TEMP/unity-build.log" || true
+          tail -n 200 "$RUNNER_TEMP/unity-build.log" || true
           df -h /
           exit $code
 
@@ -127,8 +140,8 @@ jobs:
       - name: Package unsigned IPA
         run: |
           set -euo pipefail
-          APP="$RUNNER_TEMP/DerivedData/Build/Products/Release-iphoneos/Unity-iPhone.app"
-          test -d "$APP"
+          APP="$(find "$RUNNER_TEMP/DerivedData/Build/Products/Release-iphoneos" -maxdepth 1 -type d -name '*.app' -print -quit)"
+          test -n "$APP"
           mkdir -p "$RUNNER_TEMP/Payload"
           cp -R "$APP" "$RUNNER_TEMP/Payload/"
           cd "$RUNNER_TEMP"
@@ -143,3 +156,11 @@ jobs:
           path: ${{ runner.temp }}/GrannyLegacy-unsigned.ipa
           if-no-files-found: error
           retention-days: 30
+
+      - name: Upload Unity log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unity-build-log
+          path: ${{ runner.temp }}/unity-build.log
+          if-no-files-found: ignore
