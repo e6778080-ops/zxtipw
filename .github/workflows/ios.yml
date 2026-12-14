@@ -26,6 +26,25 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      # The hosted macOS image is nearly full (Xcode + Android + dotnet...).
+      # The 1.4 GB asset pack would otherwise fail with "disk full" (unzip 50).
+      - name: Free disk space
+        run: |
+          set -euo pipefail
+          df -h /
+          sudo rm -rf /usr/local/lib/android || true
+          sudo rm -rf /Users/runner/Library/Android || true
+          sudo rm -rf /usr/local/share/dotnet || true
+          sudo rm -rf /usr/local/.ghcup /usr/local/Cellar/ghc* || true
+          sudo rm -rf "$HOME/.rustup" "$HOME/.cargo" || true
+          sudo rm -rf /Users/runner/Library/Caches/Homebrew || true
+          CURRENT_XCODE="$(xcode-select -p | cut -d/ -f1-3)"
+          for app in /Applications/Xcode*.app; do
+            [ "$app" = "$CURRENT_XCODE" ] && continue
+            sudo rm -rf "$app" || true
+          done
+          df -h /
+
       # The 1.4 GB of imported textures/meshes/audio are kept out of Git.
       # They are the public asset pack released by the original decompile
       # project (Wave351/GrannyLegacy-Decompile), downloaded server-side.
@@ -36,17 +55,13 @@ jobs:
             -o "$RUNNER_TEMP/assets.zip" \
             "https://github.com/Wave351/GrannyLegacy-Decompile/releases/download/v1.0.1/GrannyLegacyDecompile-v1.0.1-Assets.zip"
           unzip -q -o "$RUNNER_TEMP/assets.zip" -d .
+          rm -f "$RUNNER_TEMP/assets.zip"
           echo "Texture2D files: $(find Assets/Texture2D -type f | wc -l)"
           test "$(find Assets/Texture2D -type f | wc -l)" -gt 0
+          df -h /
 
-      - name: Cache Library
-        uses: actions/cache@v4
-        with:
-          path: Library
-          key: Library-iOS-${{ hashFiles('ProjectSettings/ProjectVersion.txt', 'Packages/packages-lock.json') }}-${{ github.run_id }}
-          restore-keys: |
-            Library-iOS-${{ hashFiles('ProjectSettings/ProjectVersion.txt', 'Packages/packages-lock.json') }}-
-
+      # No Library cache: it is 4+ GB and the hosted runner does not have
+      # enough free disk for the cache + assets + Xcode DerivedData.
       - name: Build Unity iOS project
         uses: game-ci/unity-builder@v4
         with:
