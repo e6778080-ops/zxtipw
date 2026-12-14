@@ -135,27 +135,96 @@ jobs:
           done
           exit 1
 
+      # Lightmaps baked for PC use BC6H, which iOS cannot include in a build
+      # ("Failed to write file: sharedassets0.assets"). Convert them first.
+      - name: Convert BC6H textures for iOS
+        run: |
+          set -euo pipefail
+          mkdir -p Assets/Editor
+          cat > Assets/Editor/CIFixBC6H.cs <<'CS'
+          using System;
+          using System.Linq;
+          using System.Reflection;
+          using UnityEditor;
+          using UnityEngine;
+
+          public static class CIFixBC6H
+          {
+              public static void Run()
+              {
+                  int done = 0, failed = 0;
+                  foreach (var path in AssetDatabase.GetAllAssetPaths())
+                  {
+                      var ext = System.IO.Path.GetExtension(path).ToLowerInvariant();
+                      if (!path.StartsWith("Assets/") ||
+                          (ext != ".texture2d" && ext != ".cubemap" && ext != ".asset"))
+                          continue;
+                      foreach (var obj in AssetDatabase.LoadAllAssetsAtPath(path))
+                      {
+                          var tex = obj as Texture2D;
+                          var cube = obj as Cubemap;
+                          if (tex != null && tex.format == TextureFormat.BC6H)
+                              EditorUtility.CompressTexture(tex, TextureFormat.RGBAHalf, TextureCompressionQuality.Normal);
+                          else if (cube != null && cube.format == TextureFormat.BC6H)
+                              EditorUtility.CompressCubemapTexture(cube, TextureFormat.RGBAHalf, TextureCompressionQuality.Normal);
+                          else
+                              continue;
+
+                          var format = tex != null ? tex.format : cube.format;
+                          if (format == TextureFormat.BC6H) { failed++; Debug.LogError("CIFIX: echec " + path); continue; }
+                          EditorUtility.SetDirty(obj);
+                          done++;
+                          Debug.Log("CIFIX: converti " + path);
+                      }
+                  }
+                  KeepHdrLightmaps();
+                  AssetDatabase.SaveAssets();
+                  Debug.Log("CIFIX: total converti = " + done + ", echecs = " + failed);
+                  if (failed > 0) EditorApplication.Exit(1);
+              }
+
+              // HDR lightmaps must be decoded as "High Quality" on iOS.
+              static void KeepHdrLightmaps()
+              {
+                  try
+                  {
+                      var method = typeof(PlayerSettings)
+                          .GetMethods(BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Static)
+                          .First(m => m.Name == "SetLightmapEncodingQualityForPlatform"
+                                      && m.GetParameters()[0].ParameterType == typeof(BuildTarget));
+                      var quality = Enum.ToObject(method.GetParameters()[1].ParameterType, 2);
+                      method.Invoke(null, new object[] { BuildTarget.iOS, quality });
+                  }
+                  catch (Exception e)
+                  {
+                      Debug.LogWarning("CIFIX: encodage des lightmaps inchange : " + e.Message);
+                  }
+              }
+          }
+          CS
+          code=0
+          "$UNITY" -batchmode -nographics -quit \
+            -projectPath "$GITHUB_WORKSPACE" \
+            -buildTarget iOS \
+            -executeMethod CIFixBC6H.Run \
+            -logFile "$RUNNER_TEMP/unity-fix.log" || code=$?
+          grep -E 'CIFIX|error CS' "$RUNNER_TEMP/unity-fix.log" || true
+          exit $code
+
       - name: Build Unity iOS project
         run: |
           set -euo pipefail
-          test -x "$UNITY"
           LOG="$RUNNER_TEMP/unity-build.log"
-          code=1
-          for attempt in 1 2; do
-            echo "Build Unity : essai $attempt"
-            rm -rf "$GITHUB_WORKSPACE/build/iOS"
-            code=0
-            "$UNITY" -batchmode -nographics -quit \
-              -projectPath "$GITHUB_WORKSPACE" \
-              -buildTarget iOS \
-              -executeMethod BuildiOS.Build \
-              -logFile "$LOG" || code=$?
-            cp "$LOG" "$RUNNER_TEMP/unity-build-$attempt.log" || true
-            [ "$code" -eq 0 ] && break
-            grep -n -B5 -A5 -E 'error CS|Failed to write|Assertion failed|Exception|[Cc]orrupt' "$LOG" | head -n 150 || true
-          done
-          tail -n 200 "$LOG" || true
-          df -h /
+          code=0
+          "$UNITY" -batchmode -nographics -quit \
+            -projectPath "$GITHUB_WORKSPACE" \
+            -buildTarget iOS \
+            -executeMethod BuildiOS.Build \
+            -logFile "$LOG" || code=$?
+          if [ "$code" -ne 0 ]; then
+            grep -n -A3 -E 'error CS|not supported|Failed to write|Assertion failed' "$LOG" | head -n 100 || true
+          fi
+          tail -n 120 "$LOG" || true
           exit $code
 
       - name: Compile Xcode project (unsigned)
@@ -209,5 +278,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: unity-build-log
-          path: ${{ runner.temp }}/unity-build*.log
+          path: ${{ runner.temp }}/unity-*.log
           if-no-files-found: ignore
