@@ -99,13 +99,38 @@ jobs:
           echo "UNITY=$UNITY" >> "$GITHUB_ENV"
           df -h /
 
+      # A .ulf file is bound to the machine that created it, so the runner has
+      # to activate online with the Unity account.
       - name: Activate Unity license
         run: |
           set -euo pipefail
-          sudo mkdir -p "/Library/Application Support/Unity"
-          printf '%s' "$UNITY_LICENSE" | sudo tee "/Library/Application Support/Unity/Unity_lic.ulf" > /dev/null
-          sudo chmod 644 "/Library/Application Support/Unity/Unity_lic.ulf"
-          echo "license bytes: $(sudo wc -c < "/Library/Application Support/Unity/Unity_lic.ulf")"
+          if [ -z "${UNITY_EMAIL:-}" ] || [ -z "${UNITY_PASSWORD:-}" ]; then
+            echo "::error::Secrets UNITY_EMAIL et UNITY_PASSWORD manquants"
+            exit 1
+          fi
+          SERIAL="${UNITY_SERIAL:-}"
+          if [ -z "$SERIAL" ]; then
+            SERIAL="$(printf '%s' "${UNITY_LICENSE:-}" \
+              | sed -n 's/.*<DeveloperData Value="\([^"]*\)".*/\1/p' \
+              | head -n 1 | base64 --decode | tail -c +5)"
+          fi
+          if [ -z "$SERIAL" ]; then
+            echo "::error::Aucun serial : UNITY_SERIAL vide et UNITY_LICENSE sans DeveloperData"
+            exit 1
+          fi
+          echo "::add-mask::$SERIAL"
+          for attempt in 1 2 3; do
+            if "$UNITY" -batchmode -nographics -quit \
+              -serial "$SERIAL" \
+              -username "$UNITY_EMAIL" \
+              -password "$UNITY_PASSWORD" \
+              -logFile -; then
+              exit 0
+            fi
+            echo "Activation echouee (essai $attempt)"
+            sleep 30
+          done
+          exit 1
 
       - name: Build Unity iOS project
         run: |
@@ -156,6 +181,16 @@ jobs:
           path: ${{ runner.temp }}/GrannyLegacy-unsigned.ipa
           if-no-files-found: error
           retention-days: 30
+
+      - name: Return Unity license
+        if: always()
+        continue-on-error: true
+        run: |
+          [ -n "${UNITY:-}" ] || exit 0
+          "$UNITY" -batchmode -nographics -quit -returnlicense \
+            -username "$UNITY_EMAIL" \
+            -password "$UNITY_PASSWORD" \
+            -logFile -
 
       - name: Upload Unity log
         if: failure()
