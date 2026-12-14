@@ -117,17 +117,15 @@ jobs:
               | sed -n 's/.*<DeveloperData Value="\([^"]*\)".*/\1/p' \
               | head -n 1 | base64 --decode | tail -c +5)"
           fi
-          if [ -z "$SERIAL" ]; then
-            echo "::error::Aucun serial : UNITY_SERIAL vide et UNITY_LICENSE sans DeveloperData"
-            exit 1
+          ARGS=(-batchmode -nographics -quit -username "$UNITY_EMAIL" -password "$UNITY_PASSWORD")
+          if [ -n "$SERIAL" ]; then
+            echo "::add-mask::$SERIAL"
+            ARGS+=(-serial "$SERIAL")
+          else
+            echo "::warning::Aucun serial (UNITY_SERIAL vide, UNITY_LICENSE absente) : activation avec email/mot de passe seulement"
           fi
-          echo "::add-mask::$SERIAL"
           for attempt in 1 2 3; do
-            if "$UNITY" -batchmode -nographics -quit \
-              -serial "$SERIAL" \
-              -username "$UNITY_EMAIL" \
-              -password "$UNITY_PASSWORD" \
-              -logFile -; then
+            if "$UNITY" "${ARGS[@]}" -logFile -; then
               exit 0
             fi
             echo "Activation echouee (essai $attempt)"
