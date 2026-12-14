@@ -65,6 +65,8 @@ jobs:
       # Unity Hub 4 (installed by GameCI on macOS) no longer supports the
       # headless install command, so the editor and the iOS module are
       # installed directly from Unity's official packages.
+      # NOTE: these .pkg files install into /Applications/Unity/ (not into
+      # /Applications/Unity/Hub/Editor/<version>/, which only Unity Hub creates).
       - name: Install Unity 6000.6.11f1 + iOS module
         run: |
           set -euo pipefail
@@ -78,7 +80,10 @@ jobs:
             "$BASE/MacEditorTargetInstaller/UnitySetup-iOS-Support-for-Editor-6000.6.11f1.pkg"
           sudo installer -pkg "$RUNNER_TEMP/iOS.pkg" -target /
           rm -f "$RUNNER_TEMP/iOS.pkg"
-          ls -la /Applications/Unity/Hub/Editor/
+          ls -la /Applications/Unity/
+          ls -la /Applications/Unity/PlaybackEngines/
+          test -x /Applications/Unity/Unity.app/Contents/MacOS/Unity
+          test -d /Applications/Unity/PlaybackEngines/iOSSupport
           df -h /
 
       - name: Activate Unity license
@@ -92,7 +97,7 @@ jobs:
       - name: Build Unity iOS project
         run: |
           set -euo pipefail
-          UNITY="/Applications/Unity/Hub/Editor/6000.6.11f1/Unity.app/Contents/MacOS/Unity"
+          UNITY="/Applications/Unity/Unity.app/Contents/MacOS/Unity"
           test -x "$UNITY"
           code=0
           "$UNITY" -batchmode -nographics -quit \
