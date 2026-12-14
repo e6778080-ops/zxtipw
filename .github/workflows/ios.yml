@@ -140,6 +140,12 @@ jobs:
       - name: Convert BC6H textures for iOS
         run: |
           set -euo pipefail
+          LIST="$RUNNER_TEMP/bc6h.txt"
+          grep -rlE '^  m_TextureFormat: 24' Assets --include='*.texture2D' --include='*.asset' > "$LIST" || true
+          echo "Textures BC6H : $(wc -l < "$LIST")"
+          while IFS= read -r f; do
+            sed -i '' 's/^  m_IsReadable: 0/  m_IsReadable: 1/' "$f"
+          done < "$LIST"
           mkdir -p Assets/Editor
           cat > Assets/Editor/CIFixBC6H.cs <<'CS'
           using System;
@@ -156,31 +162,78 @@ jobs:
                   foreach (var path in AssetDatabase.GetAllAssetPaths())
                   {
                       var ext = System.IO.Path.GetExtension(path).ToLowerInvariant();
-                      if (!path.StartsWith("Assets/") ||
-                          (ext != ".texture2d" && ext != ".cubemap" && ext != ".asset"))
+                      if (!path.StartsWith("Assets/") || (ext != ".texture2d" && ext != ".asset"))
                           continue;
-                      foreach (var obj in AssetDatabase.LoadAllAssetsAtPath(path))
+                      foreach (var tex in AssetDatabase.LoadAllAssetsAtPath(path).OfType<Texture2D>())
                       {
-                          var tex = obj as Texture2D;
-                          var cube = obj as Cubemap;
-                          if (tex != null && tex.format == TextureFormat.BC6H)
-                              EditorUtility.CompressTexture(tex, TextureFormat.RGBAHalf, TextureCompressionQuality.Normal);
-                          else if (cube != null && cube.format == TextureFormat.BC6H)
-                              EditorUtility.CompressCubemapTexture(cube, TextureFormat.RGBAHalf, TextureCompressionQuality.Normal);
-                          else
-                              continue;
-
-                          var format = tex != null ? tex.format : cube.format;
-                          if (format == TextureFormat.BC6H) { failed++; Debug.LogError("CIFIX: echec " + path); continue; }
-                          EditorUtility.SetDirty(obj);
-                          done++;
-                          Debug.Log("CIFIX: converti " + path);
+                          if (tex.format != TextureFormat.BC6H) continue;
+                          try
+                          {
+                              Convert(tex);
+                              EditorUtility.SetDirty(tex);
+                              done++;
+                              Debug.Log("CIFIX: converti " + path);
+                          }
+                          catch (Exception e)
+                          {
+                              failed++;
+                              Debug.LogError("CIFIX: echec " + path + " : " + e.Message);
+                          }
                       }
                   }
                   KeepHdrLightmaps();
                   AssetDatabase.SaveAssets();
                   Debug.Log("CIFIX: total converti = " + done + ", echecs = " + failed);
                   if (failed > 0) EditorApplication.Exit(1);
+              }
+
+              // EditorUtility.CompressTexture leaves BC6H untouched, so the pixels
+              // are decoded and written back into the same object (same GUID/fileID).
+              static void Convert(Texture2D tex)
+              {
+                  int width = tex.width, height = tex.height, mips = tex.mipmapCount;
+                  var levels = new Color[mips][];
+                  try
+                  {
+                      for (int i = 0; i < mips; i++) levels[i] = tex.GetPixels(i);
+                  }
+                  catch (Exception e)
+                  {
+                      Debug.Log("CIFIX: lecture CPU impossible (" + e.Message + "), lecture GPU");
+                      levels = new[] { ReadWithGpu(tex) };
+                  }
+
+                  if (!tex.Reinitialize(width, height, TextureFormat.RGB9e5Float, mips > 1))
+                      throw new Exception("Reinitialize refuse");
+                  int count = Math.Min(levels.Length, tex.mipmapCount);
+                  for (int i = 0; i < count; i++) tex.SetPixels(levels[i], i);
+                  tex.Apply(count < tex.mipmapCount, false);
+                  if (tex.format != TextureFormat.RGB9e5Float)
+                      throw new Exception("format obtenu : " + tex.format);
+                  Debug.Log("CIFIX: valeur max = " + levels[0].Max(c => c.maxColorComponent));
+              }
+
+              static Color[] ReadWithGpu(Texture2D tex)
+              {
+                  if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null)
+                      throw new Exception("pas de GPU disponible");
+                  var rt = RenderTexture.GetTemporary(tex.width, tex.height, 0,
+                      RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear);
+                  var previous = RenderTexture.active;
+                  var copy = new Texture2D(tex.width, tex.height, TextureFormat.RGBAHalf, false, true);
+                  try
+                  {
+                      Graphics.Blit(tex, rt);
+                      RenderTexture.active = rt;
+                      copy.ReadPixels(new Rect(0, 0, tex.width, tex.height), 0, 0);
+                      return copy.GetPixels();
+                  }
+                  finally
+                  {
+                      RenderTexture.active = previous;
+                      RenderTexture.ReleaseTemporary(rt);
+                      UnityEngine.Object.DestroyImmediate(copy);
+                  }
               }
 
               // HDR lightmaps must be decoded as "High Quality" on iOS.
@@ -203,12 +256,16 @@ jobs:
           }
           CS
           code=0
-          "$UNITY" -batchmode -nographics -quit \
+          # No -nographics here: the GPU is the fallback to decode the textures.
+          "$UNITY" -batchmode -quit \
             -projectPath "$GITHUB_WORKSPACE" \
             -buildTarget iOS \
             -executeMethod CIFixBC6H.Run \
             -logFile "$RUNNER_TEMP/unity-fix.log" || code=$?
           grep -E 'CIFIX|error CS' "$RUNNER_TEMP/unity-fix.log" || true
+          while IFS= read -r f; do
+            sed -i '' 's/^  m_IsReadable: 1/  m_IsReadable: 0/' "$f"
+          done < "$LIST"
           exit $code
 
       - name: Build Unity iOS project
