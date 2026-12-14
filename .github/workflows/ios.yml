@@ -135,14 +135,18 @@ jobs:
           done
           exit 1
 
-      # Lightmaps baked for PC use BC6H, which iOS cannot include in a build
-      # ("Failed to write file: sharedassets0.assets"). Convert them first.
-      - name: Convert BC6H textures for iOS
+      # iOS cannot include BC6H (HDR lightmaps) nor BC7 (e.g. "BC7 compressed
+      # textures are not supported when publishing to iPhone"). Convert both:
+      #   BC6H (m_TextureFormat 24) -> RGB9e5Float (HDR kept)
+      #   BC7  (m_TextureFormat 25) -> RGBA32 (LDR)
+      # The same step also clears the default cursor, whose texture is
+      # rejected by the build ("Invalid texture used for cursor").
+      - name: Convert BC6H/BC7 textures for iOS
         run: |
           set -euo pipefail
-          LIST="$RUNNER_TEMP/bc6h.txt"
-          grep -rlE '^  m_TextureFormat: 24' Assets --include='*.texture2D' --include='*.asset' > "$LIST" || true
-          echo "Textures BC6H : $(wc -l < "$LIST")"
+          LIST="$RUNNER_TEMP/bcfix.txt"
+          grep -rlE '^  m_TextureFormat: (24|25)$' Assets --include='*.texture2D' --include='*.asset' > "$LIST" || true
+          echo "Textures BC6H/BC7 : $(wc -l < "$LIST")"
           while IFS= read -r f; do
             sed -i '' 's/^  m_IsReadable: 0/  m_IsReadable: 1/' "$f"
           done < "$LIST"
@@ -166,13 +170,15 @@ jobs:
                           continue;
                       foreach (var tex in AssetDatabase.LoadAllAssetsAtPath(path).OfType<Texture2D>())
                       {
-                          if (tex.format != TextureFormat.BC6H) continue;
+                          if (tex.format != TextureFormat.BC6H && tex.format != TextureFormat.BC7)
+                              continue;
+                          var source = tex.format;
                           try
                           {
                               Convert(tex);
                               EditorUtility.SetDirty(tex);
                               done++;
-                              Debug.Log("CIFIX: converti " + path);
+                              Debug.Log("CIFIX: converti " + source + " " + path);
                           }
                           catch (Exception e)
                           {
@@ -182,15 +188,20 @@ jobs:
                       }
                   }
                   KeepHdrLightmaps();
+                  ClearDefaultCursor();
                   AssetDatabase.SaveAssets();
                   Debug.Log("CIFIX: total converti = " + done + ", echecs = " + failed);
                   if (failed > 0) EditorApplication.Exit(1);
               }
 
-              // EditorUtility.CompressTexture leaves BC6H untouched, so the pixels
+              // EditorUtility.CompressTexture leaves BC6H/BC7 untouched, so the pixels
               // are decoded and written back into the same object (same GUID/fileID).
               static void Convert(Texture2D tex)
               {
+                  bool hdr = tex.format == TextureFormat.BC6H;
+                  bool srgb = !hdr && tex.isDataSRGB;
+                  var target = hdr ? TextureFormat.RGB9e5Float : TextureFormat.RGBA32;
+
                   int width = tex.width, height = tex.height, mips = tex.mipmapCount;
                   var levels = new Color[mips][];
                   try
@@ -200,27 +211,30 @@ jobs:
                   catch (Exception e)
                   {
                       Debug.Log("CIFIX: lecture CPU impossible (" + e.Message + "), lecture GPU");
-                      levels = new[] { ReadWithGpu(tex) };
+                      levels = new[] { ReadWithGpu(tex, hdr, srgb) };
                   }
 
-                  if (!tex.Reinitialize(width, height, TextureFormat.RGB9e5Float, mips > 1))
+                  if (!tex.Reinitialize(width, height, target, mips > 1))
                       throw new Exception("Reinitialize refuse");
                   int count = Math.Min(levels.Length, tex.mipmapCount);
                   for (int i = 0; i < count; i++) tex.SetPixels(levels[i], i);
                   tex.Apply(count < tex.mipmapCount, false);
-                  if (tex.format != TextureFormat.RGB9e5Float)
+                  if (tex.format != target)
                       throw new Exception("format obtenu : " + tex.format);
-                  Debug.Log("CIFIX: valeur max = " + levels[0].Max(c => c.maxColorComponent));
+                  if (hdr)
+                      Debug.Log("CIFIX: valeur max = " + levels[0].Max(c => c.maxColorComponent));
               }
 
-              static Color[] ReadWithGpu(Texture2D tex)
+              static Color[] ReadWithGpu(Texture2D tex, bool hdr, bool srgb)
               {
                   if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null)
                       throw new Exception("pas de GPU disponible");
-                  var rt = RenderTexture.GetTemporary(tex.width, tex.height, 0,
-                      RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear);
+                  var rtFormat = hdr ? RenderTextureFormat.ARGBHalf : RenderTextureFormat.ARGB32;
+                  var rtRw = srgb ? RenderTextureReadWrite.sRGB : RenderTextureReadWrite.Linear;
+                  var copyFormat = hdr ? TextureFormat.RGBAHalf : TextureFormat.RGBA32;
+                  var rt = RenderTexture.GetTemporary(tex.width, tex.height, 0, rtFormat, rtRw);
                   var previous = RenderTexture.active;
-                  var copy = new Texture2D(tex.width, tex.height, TextureFormat.RGBAHalf, false, true);
+                  var copy = new Texture2D(tex.width, tex.height, copyFormat, false, !srgb);
                   try
                   {
                       Graphics.Blit(tex, rt);
@@ -253,6 +267,21 @@ jobs:
                       Debug.LogWarning("CIFIX: encodage des lightmaps inchange : " + e.Message);
                   }
               }
+
+              // The default cursor texture does not meet the build requirements
+              // (RGBA32, readable, alphaIsTransparency, no mips). Not needed on iOS.
+              static void ClearDefaultCursor()
+              {
+                  try
+                  {
+                      PlayerSettings.defaultCursor = null;
+                      Debug.Log("CIFIX: defaultCursor retire");
+                  }
+                  catch (Exception e)
+                  {
+                      Debug.LogWarning("CIFIX: defaultCursor inchange : " + e.Message);
+                  }
+              }
           }
           CS
           code=0
@@ -279,7 +308,7 @@ jobs:
             -executeMethod BuildiOS.Build \
             -logFile "$LOG" || code=$?
           if [ "$code" -ne 0 ]; then
-            grep -n -A3 -E 'error CS|not supported|Failed to write|Assertion failed' "$LOG" | head -n 100 || true
+            grep -n -A3 -E 'error CS|not supported|Failed to write|Assertion failed|Invalid texture' "$LOG" | head -n 100 || true
           fi
           tail -n 120 "$LOG" || true
           exit $code
