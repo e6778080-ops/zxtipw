@@ -14,7 +14,7 @@ permissions:
 jobs:
   ios-ipa:
     name: Unity iOS -> Xcode -> IPA
-    runs-on: macos-15
+    runs-on: macos-latest
     timeout-minutes: 180
     env:
       UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
