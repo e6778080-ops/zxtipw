@@ -1,0 +1,140 @@
+name: Inspect code for Claude
+
+# Exporte les scripts (controles mobiles, menu/options), les noms d'objets des
+# scenes et les reglages de splash vers des fichiers .txt sur la branche
+# "claude-inspect". Aucun fichier de main n'est modifie.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  dump:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build dump files
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os, re, glob
+          from pathlib import Path
+
+          OUT = Path(os.environ["RUNNER_TEMP"]) / "dump"
+          OUT.mkdir(parents=True, exist_ok=True)
+
+          def read(path):
+              with open(path, encoding="utf-8", errors="replace") as f:
+                  return f.read()
+
+          def write(name, chunks):
+              with open(OUT / name, "w", encoding="utf-8") as f:
+                  f.write("".join(chunks))
+              print(name, sum(len(c) for c in chunks), "chars")
+
+          def dump_files(name, files, max_lines=1500, max_chars=150000):
+              chunks, total = [], 0
+              for p in files:
+                  lines = read(p).splitlines()
+                  body = "\n".join(lines[:max_lines])
+                  if len(lines) > max_lines:
+                      body += "\n... (%d lignes de plus)" % (len(lines) - max_lines)
+                  block = "\n===== %s (%d lignes) =====\n%s\n" % (p, len(lines), body)
+                  room = max_chars - total
+                  if len(block) > room:
+                      chunks.append(block[:room] + "\n... (coupe, fichiers suivants omis)\n")
+                      break
+                  chunks.append(block)
+                  total += len(block)
+              write(name, chunks)
+
+          SKIP = ("TextMesh Pro", "/Plugins/", "Standard Assets", "/Editor/")
+          all_cs = sorted(
+              p for p in glob.glob("Assets/**/*.cs", recursive=True)
+              if not any(s in p for s in SKIP)
+          )
+          sizes = {p: os.path.getsize(p) for p in all_cs}
+
+          yaml_files = sorted(
+              glob.glob("Assets/**/*.unity", recursive=True)
+              + glob.glob("Assets/**/*.prefab", recursive=True)
+          )
+
+          # 00 - index
+          idx = ["Scripts (%d):\n" % len(all_cs)]
+          idx += ["%8d  %s\n" % (sizes[p], p) for p in all_cs]
+          idx += ["\nScenes et prefabs (%d):\n" % len(yaml_files)]
+          idx += [y + "\n" for y in yaml_files]
+          write("00_index.txt", idx)
+
+          # 01 / 02 - scripts de controles et de menu
+          CTRL_NAME = re.compile(r"MobileFPS|Joystick|TouchPad|Touch|CrouchHolder|PlayerStatus", re.I)
+          CTRL_BODY = re.compile(r"Joystick|TouchPad|Input\.touches|Input\.GetTouch|touchCount|CrossPlatformInput")
+          MENU_NAME = re.compile(r"Menu|Option|Setting|Seed|Visual|Splash|Pause|Unlock|Shop", re.I)
+          MENU_BODY = re.compile(r"InputField|KeyCode\.Escape|Arachnophobia|SmoothMovement|DarkOption|Visuals|Seed")
+          ctrl, menu = [], []
+          for p in all_cs:
+              src = read(p)
+              base = os.path.basename(p)
+              if CTRL_NAME.search(base) or CTRL_BODY.search(src):
+                  ctrl.append(p)
+              if MENU_NAME.search(base) or MENU_BODY.search(src):
+                  menu.append(p)
+          ctrl.sort(key=lambda p: (not CTRL_NAME.search(os.path.basename(p)), p))
+          menu.sort(key=lambda p: (not MENU_NAME.search(os.path.basename(p)), p))
+          dump_files("01_controls.txt", ctrl)
+          dump_files("02_menu.txt", menu)
+
+          # 03 - noms d'objets et textes dans les scenes / prefabs
+          KEYS = re.compile(
+              r"drop|tir\b|seed|splash|decompile|claude|latrik|back|option|joystick|touch|"
+              r"crouch|visual|continue|dark|arachno|smooth|canvas|eventsystem|inputmodule",
+              re.I,
+          )
+          LINE = re.compile(r"^\s*(m_Name|m_Text|m_text): ?(.*)$")
+          hits = []
+          for y in yaml_files:
+              for i, l in enumerate(read(y).splitlines(), 1):
+                  m = LINE.match(l)
+                  if m and KEYS.search(m.group(2)):
+                      hits.append("%s:%d: %s: %s\n" % (y, i, m.group(1), m.group(2)[:160]))
+          write("03_scenes.txt", hits[:4000])
+
+          # 04 - reglages du projet
+          PS = re.compile(r"splash|activeInputHandler|cursor|ScreenOrientation|allowedAutorotate", re.I)
+          st = []
+          ps = Path("ProjectSettings/ProjectSettings.asset")
+          if ps.exists():
+              st.append("===== ProjectSettings.asset (lignes utiles) =====\n")
+              for i, l in enumerate(read(str(ps)).splitlines(), 1):
+                  if PS.search(l):
+                      st.append("%d: %s\n" % (i, l))
+          for extra in ("ProjectSettings/EditorBuildSettings.asset", "Packages/manifest.json"):
+              if os.path.exists(extra):
+                  st.append("\n===== %s =====\n%s\n" % (extra, read(extra)))
+          write("04_settings.txt", st)
+          PY
+
+      - name: Publish dump to branch claude-inspect
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/dump"
+          git init -q -b claude-inspect
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .
+          git commit -q -m "Code dump for review"
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git push -f origin claude-inspect
+          {
+            echo "### Liens a envoyer a Claude"
+            for f in *.txt; do
+              echo "- https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/claude-inspect/$f"
+            done
+          } | tee -a "$GITHUB_STEP_SUMMARY"
