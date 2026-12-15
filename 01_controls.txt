@@ -1,0 +1,1405 @@
+
+===== Assets/Scripts/Assembly-CSharp/CrouchHolder.Ported.cs (78 lignes) =====
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using TMPro;
+using UnityEngine;
+using UnityEngine.AI;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+// Ported from Annotated-Pseudocode/CrouchHolder.c (Granny Legacy, IL2CPP x64).
+public partial class CrouchHolder
+{
+	public CrouchHolder() { Starter = true; RadiusSphere = 0.5f; RadiusSphere2 = 0.5f; RadiusSphere3 = 2f; }
+	private void Start()
+	{
+		if (controller == null) controller = GetComponent<CharacterController>();
+		if (controller != null) { originalCenter = controller.center; originalHeight = controller.height; }
+		if (PlayerPrefs.GetInt("GlitchesAndShit", 0) == 1 && Anim != null && ResetAnimation != null)
+		{
+			Anim.RemoveClip("PlayerReserSig"); Anim.AddClip(ResetAnimation, "PlayerReserSig");
+		}
+	}
+	private void Update()
+	{
+		if ((Input.GetKeyDown(CrouchKey) || TouchInput.CrouchDown("crouch")) && (HolderF == null || (!HolderF.isLanding && !HolderF.isFalling)) && !Disabled && !Paused.IsPaused)
+		{
+			if (!IsCrouched && Starter) { StartCrouch(); IsCrouched = true; }
+			else if (IsCrouched && Starter && (PlayerPrefs.GetInt("GlitchesAndShit", 0) == 0 ? CanStandUp() : !IsBelow)) StopCrouch();
+		}
+		CheckForObstaclesAbove();
+		if (checkGround != null && Physics.Raycast(checkGround.position, Vector3.down, out RaycastHit hit, 1f))
+		{
+			if (hit.collider.CompareTag("grus")) WhichFloor(true, false, false);
+			else if (hit.collider.CompareTag("golv")) WhichFloor(false, true, false);
+			else if (hit.collider.CompareTag("water")) WhichFloor(false, false, true);
+		}
+	}
+	public bool CanStandUp()
+	{
+		if (controller == null) return false;
+		float radius = controller.radius;
+		Vector3 center = transform.position + controller.center;
+		return !Physics.CheckCapsule(center + Vector3.up * radius, center + Vector3.up * (originalHeight - radius), radius, MasksCrouch, QueryTriggerInteraction.Ignore);
+	}
+	public void CheckForObstaclesAbove()
+	{
+		if (UpCheck == null) return;
+		IsBelow = Physics.SphereCast(UpCheck.position, RadiusSphere, Vector3.up, out _, 1f) |
+			Physics.SphereCast(UpCheck.position, RadiusSphere2 * 1.5f, Vector3.up, out _, 1f);
+	}
+	public void WhichFloor(bool outside, bool house, bool water) { if (StepsHold != null) { StepsHold.Outside = outside; StepsHold.House = house; StepsHold.Water = water; } }
+	public void StartCrouch()
+	{
+		if (!Starter) return;
+		Starter = false;
+		if (Hold != null && C != null) Hold.PlayOneShot(C);
+		isCrouching = true;
+		if (Anim != null) Anim.Play("PlayerHukarSig");
+		StartCoroutine(Crouch());
+		if (FPS2 != null) FPS2.IsCrouched = true;
+	}
+	public void StopCrouch() { if (Starter) BeginStanding(1f); }
+	public void CrouchStopJumpscare() { BeginStanding(1.5f); }
+	private void BeginStanding(float speed)
+	{
+		IsCrouched = false; Starter = false; On2 = true; isCrouching = false;
+		if (Hold != null && S != null) Hold.PlayOneShot(S);
+		if (Anim != null) { var state = Anim["PlayerReserSig"]; if (state != null) state.speed = speed; Anim.Play("PlayerReserSig"); }
+		StartCoroutine(Stand());
+		if (FPS2 != null) FPS2.IsCrouched = false;
+	}
+	private IEnumerator Crouch() { yield return new WaitForSeconds(ClipLength("PlayerHukarSig")); Starter = true; }
+	private IEnumerator Stand() { yield return new WaitForSeconds(ClipLength("PlayerReserSig")); Starter = true; }
+	// Port fix (not in the original): the Crouch/Stand coroutines re-arm Starter, but Unity kills coroutines when
+	// the player is disabled (hiding, cutscenes, death). Without this, crouching could stop working for the rest of the run.
+	private void OnDisable() { if (!Starter) { StopAllCoroutines(); Starter = true; } }
+	private float ClipLength(string name) { var clip = Anim != null ? Anim.GetClip(name) : null; return clip != null ? clip.length : 0f; }
+}
+
+===== Assets/Scripts/Assembly-CSharp/CrouchHolder.cs (33 lignes) =====
+using System.Collections;
+using UnityEngine;
+
+public partial class CrouchHolder : MonoBehaviour
+{
+	public CharacterController controller;
+	public MobileFPS FPS2;
+	public FallingHolder HolderF;
+	public FootStep StepsHold;
+	public KeyCode CrouchKey;
+	public Transform checkGround;
+	public Animation Cam;
+	public Animation Anim;
+	public AnimationClip ResetAnimation;
+	public AudioClip C;
+	public AudioClip S;
+	public AudioSource Hold;
+	public bool On1;
+	public bool On2;
+	public bool isCrouching;
+	public bool IsCrouched;
+	public bool Starter;
+	public bool Disabled;
+	public Transform UpCheck;
+	public float RadiusSphere;
+	public float RadiusSphere2;
+	public float RadiusSphere3;
+	public bool IsBelow;
+	public LayerMask MasksCrouch;
+	public Vector3 originalCenter;
+	public float originalHeight;
+	public Vector3 originalPosition;
+}
+
+===== Assets/Scripts/Assembly-CSharp/MobileFPS.Ported.cs (299 lignes) =====
+using System.Collections;
+using UnityEngine;
+
+// Ported from Annotated-Pseudocode/MobileFPS.c (Granny Legacy, IL2CPP x64).
+public partial class MobileFPS
+{
+	public MobileFPS()
+	{
+		moveSpeed = 5f;
+		SpeedMove = 6f;
+		SpeedMoveCrouch = 6f;
+		FallSpeed = 9.81f;
+		cameraRotationSpeed = 2f;
+		maxXRotation = 80f;
+		minXRotation = -80f;
+		isAllowedToMove = true;
+		AbleToMove = true;
+		CamK = true;
+		groundCheckRadius = 0.1f;
+	}
+
+	private void Start()
+	{
+		Cursor.visible = false;
+	}
+
+	private void Awake()
+	{
+		cameraRotationSpeed = PlayerPrefs.GetFloat("sensitivity", 2f);
+		Cursor.lockState = CursorLockMode.Locked;
+		Cursor.visible = false;
+	}
+
+	private void Update()
+	{
+		SpeedMove = InWeb ? 1f : 6f;
+		SpeedMoveCrouch = InWeb ? 0.3f : 2.8f;
+		if (Paused.IsPaused)
+		{
+			return;
+		}
+		int mask = (1 << LayerMask.NameToLayer("Default")) | (1 << LayerMask.NameToLayer("Noisy"));
+		bool onGround = Physics.CheckSphere(groundCheck.position, groundCheckRadius, mask);
+		if (CanFade)
+		{
+			Transform cam = playerCamera.transform;
+			float x = cam.localEulerAngles.x;
+			if (x > 180f)
+			{
+				x -= 360f;
+			}
+			float t = Mathf.Clamp01(SpeedFade * Time.deltaTime);
+			Vector3 euler = cam.localEulerAngles;
+			cam.localEulerAngles = new Vector3(Mathf.Lerp(x, 0f, t), euler.y, euler.z);
+		}
+		float bobSpeed;
+		if (!IsCrouched)
+		{
+			moveSpeed = FallingHolder.isFalling ? 0f : SpeedMove;
+			bobSpeed = 1f;
+		}
+		else
+		{
+			moveSpeed = FallingHolder.isFalling ? 0f : SpeedMoveCrouch;
+			bobSpeed = 0.7f;
+		}
+		CameraAnim["HeadBobAnimation"].speed = bobSpeed;
+		CameraAnim["HeadBobAnimation2"].speed = bobSpeed;
+		CameraAnim["HeadBobAnimation3"].speed = bobSpeed;
+		if (!isAllowedToMove)
+		{
+			CameraAnim.CrossFade("idle");
+		}
+		else
+		{
+			if (!AbleToMove)
+			{
+				CameraAnim.CrossFade("idle");
+			}
+			else
+			{
+				MoveFromInput();
+			}
+			if (CamK)
+			{
+				GetTouchInput();
+			}
+		}
+		if (InElev)
+		{
+			Vector3 elevator = ElevatorObj.transform.position;
+			if (!WasOnPlatform)
+			{
+				LastElevPos = elevator;
+				WasOnPlatform = true;
+			}
+			characterController.Move(elevator - LastElevPos);
+			moveDirection.y = 0f;
+			LastElevPos = ElevatorObj.transform.position;
+			return;
+		}
+		if (!onGround && !characterController.isGrounded)
+		{
+			characterController.Move(Vector3.down * FallSpeed * Time.deltaTime);
+		}
+	}
+
+	private void MoveFromInput()
+	{
+		Vector3 input;
+		bool touchMove = TouchInput.Enabled && TouchInput.Move.sqrMagnitude > 0.0001f;
+		if (touchMove)
+		{
+			input = new Vector3(TouchInput.Move.x, 0f, TouchInput.Move.y);
+		}
+		else if (PlayerPrefs.GetInt("SmoothM") == 1)
+		{
+			input = new Vector3(Input.GetAxis("Horizontal"), 0f, Input.GetAxis("Vertical"));
+		}
+		else
+		{
+			input = new Vector3(Input.GetAxisRaw("Horizontal"), 0f, Input.GetAxisRaw("Vertical"));
+		}
+		if (input.magnitude > 1f)
+		{
+			input.Normalize();
+		}
+		moveDirection = transform.TransformDirection(input * moveSpeed);
+		isMoving = moveDirection.magnitude > 0f;
+		if (!isMoving)
+		{
+			moveDirection = Vector3.zero;
+		}
+		characterController.Move(moveDirection * Time.deltaTime);
+
+		if (input.x != 0f)
+		{
+			string bob = HeadBobForDay();
+			if (bob != null)
+			{
+				CameraAnim.CrossFade(bob);
+			}
+		}
+		if (input.z != 0f)
+		{
+			string bob = HeadBobForDay();
+			if (bob != null)
+			{
+				CameraAnim.CrossFade(bob);
+			}
+		}
+		else if (input.x == 0f)
+		{
+			CameraAnim.CrossFade("idle");
+		}
+	}
+
+	// With "Limping" on, the head bob gets heavier as the days go on; null = keep the current clip.
+	private string HeadBobForDay()
+	{
+		if (PlayerPrefs.GetInt("Limping") != 1)
+		{
+			return "HeadBobAnimation";
+		}
+		float day = SystemDay.CurrentDay;
+		if (day == 1f || day == 2f || day == 6f)
+		{
+			return "HeadBobAnimation";
+		}
+		if (day == 3f)
+		{
+			return "HeadBobAnimation2";
+		}
+		if (day == 4f || day == 5f)
+		{
+			return "HeadBobAnimation3";
+		}
+		return null;
+	}
+
+	private void GetTouchInput()
+	{
+		float mouseX;
+		float mouseY;
+		if (TouchInput.Enabled)
+		{
+			mouseX = TouchInput.LookDelta.x;
+			mouseY = TouchInput.LookDelta.y;
+		}
+		else
+		{
+			mouseX = Input.GetAxis("Mouse X");
+			mouseY = Input.GetAxis("Mouse Y");
+		}
+		rotationX -= mouseY * cameraRotationSpeed;
+		if (rotationX < minXRotation)
+		{
+			rotationX = minXRotation;
+		}
+		else if (rotationX > maxXRotation)
+		{
+			rotationX = maxXRotation;
+		}
+		playerCamera.localRotation = Quaternion.Euler(rotationX, 0f, 0f);
+		transform.rotation = transform.rotation * Quaternion.Euler(0f, mouseX * cameraRotationSpeed, 0f);
+	}
+
+	private void HandlePlayerMovement(bool isGrounded)
+	{
+		Vector3 input = new Vector3(Input.GetAxisRaw("Horizontal"), 0f, Input.GetAxisRaw("Vertical"));
+		if (input.magnitude > 1f)
+		{
+			input.Normalize();
+		}
+		moveDirection = transform.TransformDirection(input * moveSpeed);
+		isMoving = moveDirection.magnitude > 0f;
+	}
+
+	private void HandlePlayerMovementS(bool isGrounded)
+	{
+		Vector3 input = new Vector3(Input.GetAxis("Horizontal"), 0f, Input.GetAxis("Vertical"));
+		if (input.magnitude > 1f)
+		{
+			input.Normalize();
+		}
+		moveDirection = transform.TransformDirection(input * moveSpeed);
+		isMoving = moveDirection.magnitude > 0f;
+	}
+
+	public void ApplyFinalMovements()
+	{
+		if (!isMoving)
+		{
+			moveDirection = Vector3.zero;
+		}
+		characterController.Move(moveDirection * Time.deltaTime);
+	}
+
+	public void HandleVerticalMovement()
+	{
+		if (!characterController.isGrounded)
+		{
+			characterController.Move(Vector3.down * FallSpeed * Time.deltaTime);
+		}
+	}
+
+	public void AdjustSpeed(float newSpeed)
+	{
+		cameraRotationSpeed = newSpeed;
+	}
+
+	public void ReserRotation()
+	{
+		CanFade = true;
+	}
+
+	public void DragHead()
+	{
+		StartCoroutine(DragHeadTimer());
+	}
+
+	private IEnumerator DragHeadTimer()
+	{
+		CamK = false;
+		yield return new WaitForSeconds(0.35f);
+		rotationX = playerCamera.localEulerAngles.x;
+		if (rotationX > 180f)
+		{
+			rotationX -= 360f;
+		}
+		playerCamera.localRotation = Quaternion.Euler(rotationX, 0f, 0f);
+		CamK = true;
+	}
+
+	public void ResetRotationSlendrina()
+	{
+		CameraAnim.enabled = false;
+		rotationX = playerCamera.localRotation.x;
+		playerCamera.localRotation = Quaternion.Euler(rotationX, 0f, 0f);
+		CameraAnim.enabled = true;
+	}
+
+	public void ResetRotation()
+	{
+		CameraAnim.enabled = false;
+		rotationX = 0f;
+		playerCamera.localRotation = Quaternion.Euler(0f, 0f, 0f);
+		CameraAnim.enabled = true;
+	}
+
+	public void OnControllerColliderHit(ControllerColliderHit OBJ)
+	{
+		Rigidbody body = OBJ.collider.GetComponent<Rigidbody>();
+		if (body != null && !body.isKinematic && OBJ.moveDirection.y >= -0.2f)
+		{
+			body.linearVelocity = new Vector3(OBJ.moveDirection.x * 3.6f, 0f, OBJ.moveDirection.z * 3.6f);
+		}
+	}
+}
+
+===== Assets/Scripts/Assembly-CSharp/MobileFPS.cs (42 lignes) =====
+using System.Collections;
+using UnityEngine;
+
+public partial class MobileFPS : MonoBehaviour
+{
+	public Transform playerCamera;
+	public CharacterController characterController;
+	public Camera playerCamera2;
+	public Transform CamPivot;
+	public float moveSpeed;
+	public float SpeedMove;
+	public float SpeedMoveCrouch;
+	public float FallSpeed;
+	public bool isMoving;
+	private Vector3 moveDirection;
+	public float cameraRotationSpeed;
+	public float maxXRotation;
+	public float minXRotation;
+	public Animation CameraAnim;
+	public bool RotateXReser;
+	public float rotationX;
+	public float SpeedFade;
+	public bool IsCrouched;
+	public bool isAllowedToMove;
+	public bool AbleToMove;
+	public bool CanFade;
+	public bool CamK;
+	public bool InWeb;
+	public Transform groundCheck;
+	public float groundCheckRadius;
+	public LayerMask groundLayerMask;
+	public FallingHolder FallingHolder;
+	public PlayerStatus PS;
+	public Days SystemDay;
+	public AtticSpider AtticSpider;
+	public GameObject PlayerStuff;
+	public bool InElev;
+	public float ElevatorYAxis;
+	public Vector3 LastElevPos;
+	public GameObject ElevatorObj;
+	public bool WasOnPlatform;
+}
+
+===== Assets/Scripts/Assembly-CSharp/PlayerStatus.Ported.cs (241 lignes) =====
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using TMPro;
+using UnityEngine;
+using UnityEngine.AI;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+// Ported from Annotated-Pseudocode/PlayerStatus.c (Granny Legacy, IL2CPP x64).
+public partial class PlayerStatus
+{
+	public PlayerStatus() { LookSpeed = 15; MaxFOV = 50; SpeedFOVFade = 4; }
+	private void Update()
+	{
+	    HasTeddy = TeddyHand && TeddyHand.activeSelf;
+	    if (LookAtGrandpa) LookToward(GrandpaPLook, 20, true);
+	    if (LookAtGranny)
+	    {
+	        LookToward(GrannyPLook, 20, true);
+	        if (GrannyPLook && CameraPivot)
+	        { FinalLookDirection = (GrannyPLook.transform.position - CameraPivot.transform.position).normalized; FinalLookDirection.y = 0; }
+	    }
+	    if (LookAtSpider) LookToward(SpiderPLook, 15, false);
+	    if ((!BedAwakenBody || !BedAwakenBody.activeSelf) && !TimerStopped)
+	    {
+	        TimerCurrentRun += Time.deltaTime;
+	        int minutes = Mathf.FloorToInt(TimerCurrentRun / 60);
+	        int seconds = Mathf.FloorToInt(TimerCurrentRun % 60);
+	        int milliseconds = Mathf.FloorToInt((TimerCurrentRun * 1000) % 1000);
+	        if (TimerText) TimerText.text = string.Format("{0:00}:{1:00}.{2:000}", minutes, seconds, milliseconds);
+	    }
+	    else if (TimerStopped && TimerText) TimerText.color = Color.red;
+	    if (TimerUI) TimerUI.SetActive(PlayerPrefs.GetInt("GameTimer") == 1);
+	    if (Input.GetKeyDown(KeyCode.L)) PlayerPrefs.SetInt("GameTimer", PlayerPrefs.GetInt("GameTimer") == 0 ? 1 : 0);
+	    ValidateHidingState();
+	}
+
+	// Restoration guard: the hiding flags are only cleared by OnTriggerExit. Glitching out of a hiding spot (falling
+	// through the floor of the basement crawl space, being teleported, the trigger switching off) skips that exit, so
+	// Granny kept running to the saved hiding position (PlayerPos / PlayerSpot) every time she saw the player, until
+	// they walked into that spot again. Check twice a second that the player really is inside a hiding trigger.
+	private float hideCheckTimer;
+	private readonly Collider[] hideOverlap = new Collider[64];
+	private void ValidateHidingState()
+	{
+	    hideCheckTimer += Time.deltaTime;
+	    if (hideCheckTimer < 0.5f) return;
+	    hideCheckTimer = 0f;
+	    if (!Player || !Player.activeInHierarchy) return;
+	    var cc = Player.GetComponent<CharacterController>();
+	    if (!cc || !cc.enabled) return;   // bed/car/coffin hiding and cutscenes move the player without the controller
+	    bool under = false, closet = false, regular = false;
+	    if (HidingUnderThings || HidingInClosets || HidingFromHouseEnemy)
+	    {
+	        Transform t = Player.transform;
+	        float scale = Mathf.Max(Mathf.Abs(t.lossyScale.x), Mathf.Abs(t.lossyScale.z));
+	        float radius = cc.radius * scale + 0.15f;
+	        float half = Mathf.Max(0f, cc.height * Mathf.Abs(t.lossyScale.y) * 0.5f - cc.radius * scale);
+	        Vector3 c = t.TransformPoint(cc.center);
+	        int n = Physics.OverlapCapsuleNonAlloc(c + t.up * half, c - t.up * half, radius, hideOverlap, ~0, QueryTriggerInteraction.Collide);
+	        for (int i = 0; i < n; i++)
+	        {
+	            var col = hideOverlap[i];
+	            if (!col || !col.isTrigger) continue;
+	            foreach (var hide in col.GetComponents<Hide>())
+	            {
+	                regular |= hide.RegularHide; under |= hide.UnderStuffHide; closet |= hide.ClosetHiding;
+	            }
+	            var attic = col.GetComponent<HideFixAttic>();
+	            if (attic) under = true;   // trigger messages reach disabled scripts too
+	            var hc = col.GetComponent<HideCloset>();
+	            if (hc) closet = true;
+	        }
+	    }
+	    bool cleared = false;
+	    if (HidingUnderThings && !under) { HidingUnderThings = false; cleared = true; }
+	    if (HidingInClosets && !closet) { HidingInClosets = false; cleared = true; }
+	    if (HidingFromHouseEnemy && !regular) { HidingFromHouseEnemy = false; cleared = true; }
+	    AI_Granny granny = Granny ? Granny.GetComponent<AI_Granny>() : null;
+	    AI_Grandpa grandpa = Grandpa ? Grandpa.GetComponent<AI_Grandpa>() : null;
+	    if (cleared)
+	    {
+	        if (granny) { granny.UnSeenPlayer = false; granny.CanOpenClosets = false; granny.PlayerPos = Player.transform.position; }
+	        if (grandpa) { grandpa.UnSeenPlayer = false; grandpa.CanOpenClosets = false; grandpa.PlayerPos = Player.transform.position; }
+	    }
+	    // HideFix points the enemies at a fixed spot while it reports the player hidden; if no HideFix does, they
+	    // must chase the player again.
+	    bool anyFix = false;
+	    foreach (var fix in FindObjectsByType<HideFix>(FindObjectsSortMode.None)) if (fix.enabled && fix.isPlayerHidden) { anyFix = true; break; }
+	    if (!anyFix)
+	    {
+	        if (granny && granny.Player && granny.PlayerSpot != granny.Player) granny.PlayerSpot = granny.Player;
+	        if (grandpa && grandpa.Player && grandpa.PlayerSpot != grandpa.Player) grandpa.PlayerSpot = grandpa.Player;
+	    }
+	}
+	private void LookToward(GameObject target, float speed, bool narrowFOV)
+	{
+	    if (narrowFOV && PlayerCam && PlayerCam.fieldOfView > MaxFOV) PlayerCam.fieldOfView -= SpeedFOVFade * Time.deltaTime;
+	    if (!target || !CameraPivot) return;
+	    Vector3 direction = target.transform.position - CameraPivot.transform.position;
+	    if (direction.sqrMagnitude > .000001f)
+	        CameraPivot.transform.rotation = Quaternion.Slerp(CameraPivot.transform.rotation, Quaternion.LookRotation(direction), speed * Time.deltaTime);
+	}
+	public void PlayerGettingStopped()
+	{
+	    IsJumpscared = true;
+	    if (!Player) return;
+	    var movement = Player.GetComponent<MobileFPS>();
+	    if (movement) movement.isAllowedToMove = movement.AbleToMove = false;
+	    var crouch = Player.GetComponent<CrouchHolder>();
+	    if (crouch)
+	    { if (crouch.IsCrouched || crouch.isCrouching) crouch.CrouchStopJumpscare(); crouch.Disabled = true; }
+	}
+	public void DamageFeet()
+	{
+	    if (SoundHurt && Player) AudioSource.PlayClipAtPoint(SoundHurt, Player.transform.position);
+	    if (ScreenEffects && ScreenEffects.BloodScreenHit) ScreenEffects.BloodScreenHit.gameObject.SetActive(true);
+	}
+	public void DamageSpider() { if (ScreenEffects && ScreenEffects.BloodBitenScreen) ScreenEffects.BloodBitenScreen.gameObject.SetActive(true); }
+	private void ResetEnemyRecovery()
+	{
+	    if (!EC) return;
+	    EC.GrannyKilled = EC.GrandpaKilled = false;
+	    if (EC.GrandpaBed) EC.GrandpaBed.SetActive(false);
+	}
+	public void GrannyCaughtYou() { if (Killed) return; ResetEnemyRecovery(); PlayerGettingStopped(); LookAtGranny = true; IsJumpscared = true; }
+	public void GrandpaCaughtYou() { if (Killed) return; PlayerGettingStopped(); ResetEnemyRecovery(); LookAtGrandpa = true; IsJumpscared = true; }
+	public void GrannyCaughtYouBed()
+	{
+	    if (Killed) return;
+	    StartCoroutine(DeathCountBed(1.6f)); ResetEnemyRecovery(); LookAtGranny = IsJumpscared = true;
+	}
+	public void GrandpaCaughtYouBed()
+	{
+	    if (Killed) return;
+	    StartCoroutine(DeathCountBed(2.1f)); ResetEnemyRecovery(); LookAtGrandpa = IsJumpscared = true;
+	}
+	private void HidePlayerAfterDeath()
+	{
+	    if (E1) E1.SetActive(false); if (E2) E2.SetActive(false);
+	    if (PickRay) PickRay.DeathAction();
+	    if (Player) Player.SetActive(false); if (UIMain) UIMain.SetActive(false); if (TextUI) TextUI.SetActive(false);
+	}
+	private void StopEnemiesAndFlashlight()
+	{
+	    if (TH) TH.AlwaysAngry1 = TH.AlwaysAngry2 = false;
+	    ResetEnemyRecovery();
+	    if (PlayerPrefs.GetInt("Granny") == 1 && Granny)
+	    { var ai = Granny.GetComponent<AI_Granny>(); if (ai) ai.StopAI(); }
+	    int grandpa = PlayerPrefs.GetInt("Grandpa");
+	    if ((grandpa == 1 || grandpa == 2) && Grandpa)
+	    { var ai = Grandpa.GetComponent<AI_Grandpa>(); if (ai) ai.StopAI(); }
+	    if (Escapedo) Escapedo.DiedOnce = true;
+	    if (Days && Days.FlashActiv) Days.FlashActiv.SetActive(false);
+	    if (PlayerPrefs.GetInt("FlashLightIsOn") == 1 && FLM) FLM.DisableFlashlightStatus();
+	}
+	private void ClearHidingPositions()
+	{
+	    foreach (var bed in new[] { BedHide1, BedHide2, BedHide3 }) if (bed) bed.InBed = bed.NearBed = false;
+	    if (CarHide) CarHide.NearCar = false;
+	    if (CoffinHide1) CoffinHide1.NearCoffin = false;
+	    if (CoffinHide2) CoffinHide2.NearCoffin = false;
+	    InBed1 = InCoffinBackyard = InCoffinAttic = false;
+	    HidingFromMom = false;
+	}
+	public void MomDeath()
+	{
+	    if (Killed) return;
+	    Killed = true; HidePlayerAfterDeath(); if (MomPlayer) MomPlayer.SetActive(true);
+	    HidingFromMom = InBed1 = InCoffinBackyard = InCoffinAttic = false;
+	    StartCoroutine(MomDeathCount()); StopEnemiesAndFlashlight();
+	    if (ScreenEffects) ScreenEffects.NormalSee = true;
+	}
+	public void KnockDeath() { BeginRagdollDeath(true); }
+	public void NormalDeath() { BeginRagdollDeath(false); }
+	private void BeginRagdollDeath(bool knock)
+	{
+	    if (Killed) return;
+	    Killed = true; HidePlayerAfterDeath(); ResetEnemyRecovery();
+	    if (ScreenEffects && ScreenEffects.BloodScreenHit) ScreenEffects.BloodScreenHit.gameObject.SetActive(true);
+	    Transform spot = knock ? SpawnRagdollPos2 : SpawnRagdollPos;
+	    if (RagdollPlayer && spot) Instantiate(RagdollPlayer, spot.position, spot.rotation);
+	    StartCoroutine(DeathCount());
+	    if (ScreenEffects) ScreenEffects.NormalSee = false;
+	    ClearHidingPositions(); StopEnemiesAndFlashlight();
+	    if (knock && CanBloodSpatter && BloodSpatterHit && CameraPivot)
+	        Instantiate(BloodSpatterHit, CameraPivot.transform.position, BloodSpatterHit.transform.rotation);
+	}
+	public void SpawnRagdoll()
+	{
+	    if (!CameraPivot || !RagdollPlayer || !SpawnRagdollPos2) return;
+	    Vector3 forward = CameraPivot.transform.forward; forward.y = 0;
+	    if (forward.sqrMagnitude < .0001f && Player) forward = Player.transform.forward;
+	    Instantiate(RagdollPlayer, SpawnRagdollPos2.position, Quaternion.LookRotation(forward));
+	}
+	private void FinishDeath(bool mom, bool bed)
+	{
+	    ClearHidingPositions();
+	    LookAtGranny = LookAtGrandpa = LookAtSpider = false; IsJumpscared = false;
+	    if (Days) Days.StartNew(); Killed = false;
+	    if (ScreenEffects)
+	    {
+	        ScreenEffects.NormalSee = false;
+	        if (ScreenEffects.BloodBitenScreen) ScreenEffects.BloodBitenScreen.gameObject.SetActive(false);
+	        if (!mom) ScreenEffects.Blinded = false;
+	    }
+	    if (mom) HidingFromHouseEnemy = false;
+	    foreach (var closet in new[] { CUnh1, CUnh2, CUnh3, CUnh4 }) if (closet) closet.Hid = false;
+	    if (HV) HV.HidingOnTop = false;
+	    if (EyesGranny) EyesGranny.PlayerSpotted = false; if (EyesGrandpa) EyesGrandpa.PlayerSpotted = false;
+	    if (bed && PlayerPrefs.GetInt("FlashLightIsOn") == 1 && FLM) FLM.DisableFlashlightStatus();
+	    if (!mom && !bed && PVE) PVE.TurnBackOn();
+	}
+	private IEnumerator DeathCount()
+	{
+	    yield return new WaitForSeconds(3.5f);
+	    if (BlackScreen) BlackScreen.CrossFadeAlpha(1, 1, false);
+	    yield return new WaitForSeconds(1.5f);
+	    FinishDeath(false, false);
+	}
+	private IEnumerator DeathCountBed(float Timer)
+	{
+	    IsJumpscared = true; yield return new WaitForSeconds(Timer);
+	    if (BlackScreen) BlackScreen.CrossFadeAlpha(1, .2f, false);
+	    yield return new WaitForSeconds(2);
+	    if (Player) Player.SetActive(true); if (PickRay) PickRay.DeathAction();
+	    yield return new WaitForSeconds(.01f);
+	    if (Player) Player.SetActive(false);
+	    yield return new WaitForSeconds(2);
+	    foreach (var bed in new[] { BedHide1, BedHide2, BedHide3 }) if (bed) bed.DisableDeath();
+	    FinishDeath(false, true);
+	}
+	private IEnumerator MomDeathCount()
+	{
+	    yield return new WaitForSeconds(4.5f);
+	    if (BlackScreen) BlackScreen.CrossFadeAlpha(1, .5f, false);
+	    yield return new WaitForSeconds(4.5f);
+	    FinishDeath(true, false);
+	}
+}
+
+===== Assets/Scripts/Assembly-CSharp/PlayerStatus.cs (81 lignes) =====
+using System.Collections;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+public partial class PlayerStatus : MonoBehaviour
+{
+	public GameObject Player;
+	public PickRay PickRay;
+	public Days Days;
+	public GameObject TimerUI;
+	public float TimerCurrentRun;
+	public TMP_Text TimerText;
+	public GameObject BedAwakenBody;
+	public GameObject UIMain;
+	public GameObject TextUI;
+	public Image BlackScreen;
+	public GameObject RagdollPlayer;
+	public Transform SpawnRagdollPos;
+	public Transform SpawnRagdollPos2;
+	public GameObject BloodSpatterHit;
+	public bool CanBloodSpatter;
+	public ScreenEffects ScreenEffects;
+	public FlashLightManager FLM;
+	public bool IsJumpscared;
+	public bool Killed;
+	public AudioClip SoundHurt;
+	public bool LookAtSpider;
+	public bool LookAtGranny;
+	public bool LookAtGrandpa;
+	public float LookSpeed;
+	public GameObject PauseSet;
+	public GameObject GrannyPLook;
+	public GameObject GrandpaPLook;
+	public GameObject SpiderPLook;
+	public GameObject Camera;
+	public GameObject CameraPivot;
+	public Vector3 FinalLookDirection;
+	public GameObject MomPlayer;
+	public float MaxFOV;
+	public float SpeedFOVFade;
+	public Camera PlayerCam;
+	public bool HidingFromMom;
+	public bool HidingUnderThings;
+	public bool HidingInClosets;
+	public bool HidingFromHouseEnemy;
+	public GameObject TeddyHand;
+	public bool HasTeddy;
+	public bool InCoffinBackyard;
+	public bool InCoffinAttic;
+	public bool InBed1;
+	public bool InBed2;
+	public bool InBed3;
+	public bool InCar;
+	public CoffinHide CoffinHide1;
+	public CoffinHide CoffinHide2;
+	public CarHide CarHide;
+	public BedHide BedHide1;
+	public BedHide BedHide2;
+	public BedHide BedHide3;
+	public Transform BedCam1;
+	public Transform BedCam2;
+	public Transform BedCam3;
+	public GameObject Granny;
+	public GameObject Grandpa;
+	public TeddyHunt TH;
+	public EnemyController EC;
+	public GameObject E1;
+	public GameObject E2;
+	public Escapes Escapedo;
+	public ClosetUnhid CUnh1;
+	public ClosetUnhid CUnh2;
+	public ClosetUnhid CUnh3;
+	public ClosetUnhid CUnh4;
+	public bool TimerStopped;
+	public HideVision HV;
+	public Animation ShakeAnim;
+	public Eyes_Granny EyesGranny;
+	public Eyes_Grandpa EyesGrandpa;
+	public PlayerVsEnemyCollisionTrigger PVE;
+}
+
+===== Assets/Scripts/Assembly-CSharp/TouchControls.cs (510 lignes) =====
+using System;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+// Builds the touch HUD used by the mobile builds:
+//   * virtual joystick in the bottom-left corner,
+//   * look/drag area on the right side,
+//   * hand button (top-right) to pick up / interact,
+//   * TAP TO DROP by latrik button at the bottom,
+//   * small extra buttons for shooting, traps, hiding spots and crouching.
+// The desktop build never creates it unless "-touchui" is passed on the command line.
+public class TouchControls : MonoBehaviour
+{
+	private static TouchControls instance;
+	private GameObject root;
+	private GameObject gameplay;
+	private Sprite circle;
+	private Sprite rounded;
+	private Sprite hand;
+	private Font font;
+	private bool built;
+
+	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+	private static void Boot()
+	{
+		if (!Application.isMobilePlatform && !HasTouchFlag()) return;
+		if (instance != null) return;
+		var go = new GameObject("MobileTouchControls");
+		UnityEngine.Object.DontDestroyOnLoad(go);
+		instance = go.AddComponent<TouchControls>();
+		SceneManager.sceneLoaded += instance.OnSceneLoaded;
+		instance.Refresh();
+	}
+
+	private static bool HasTouchFlag()
+	{
+		try
+		{
+			foreach (string arg in Environment.GetCommandLineArgs())
+			{
+				if (string.Equals(arg, "-touchui", StringComparison.OrdinalIgnoreCase)) return true;
+			}
+		}
+		catch { }
+		return PlayerPrefs.GetInt("TouchUI", 0) == 1;
+	}
+
+	private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+	{
+		Refresh();
+	}
+
+	private void Refresh()
+	{
+		if (SceneManager.GetActiveScene().name != "Scene")
+		{
+			TouchInput.ResetAll();
+			if (root != null) root.SetActive(false);
+			return;
+		}
+
+		if (!built) Build();
+		if (root != null) root.SetActive(true);
+		TouchInput.Enabled = true;
+	}
+
+	private void Update()
+	{
+		if (root == null || !root.activeSelf) return;
+
+		bool paused = Paused.IsPaused;
+		if (gameplay != null && gameplay.activeSelf == paused) gameplay.SetActive(!paused);
+		TouchInput.Enabled = !paused;
+		if (paused)
+		{
+			TouchInput.Move = Vector2.zero;
+			TouchInput.PrimaryHeld = false;
+			TouchInput.SecondaryHeld = false;
+		}
+	}
+
+	private void LateUpdate()
+	{
+		TouchInput.ResetFrame();
+	}
+
+	private void OnDestroy()
+	{
+		if (instance == this)
+		{
+			SceneManager.sceneLoaded -= OnSceneLoaded;
+			TouchInput.ResetAll();
+			instance = null;
+		}
+	}
+
+	private void Build()
+	{
+		built = true;
+		circle = MakeCircle(128);
+		rounded = MakeRoundedRect(256, 128, 40);
+		hand = MakeHandIcon(128);
+		font = LoadFont();
+
+		if (UnityEngine.Object.FindFirstObjectByType<EventSystem>() == null)
+		{
+			new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
+		}
+
+		var canvasGo = new GameObject("TouchUI", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+		canvasGo.transform.SetParent(transform, false);
+		var canvas = canvasGo.GetComponent<Canvas>();
+		canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+		canvas.sortingOrder = 32000;
+		var scaler = canvasGo.GetComponent<CanvasScaler>();
+		scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+		scaler.referenceResolution = new Vector2(1920f, 1080f);
+		scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+		scaler.matchWidthOrHeight = 0.5f;
+		root = canvasGo;
+
+		// Look area first, so the buttons added afterwards receive the touches on top of it.
+		var look = NewRect("LookArea", root.transform);
+		look.anchorMin = new Vector2(0.34f, 0f);
+		look.anchorMax = Vector2.one;
+		look.offsetMin = Vector2.zero;
+		look.offsetMax = Vector2.zero;
+		var lookImage = look.gameObject.AddComponent<Image>();
+		lookImage.color = new Color(0f, 0f, 0f, 0f);
+		lookImage.raycastTarget = true;
+		look.gameObject.AddComponent<LookPad>();
+
+		gameplay = NewRect("GameplayControls", root.transform).gameObject;
+		Stretch((RectTransform)gameplay.transform);
+
+		BuildJoystick((RectTransform)gameplay.transform);
+		BuildHand((RectTransform)gameplay.transform);
+		BuildDrop((RectTransform)gameplay.transform);
+		BuildSmallButtons((RectTransform)gameplay.transform);
+		BuildPause((RectTransform)gameplay.transform);
+
+		Refresh();
+	}
+
+	private void BuildJoystick(RectTransform parent)
+	{
+		var area = NewRect("Joystick", parent);
+		area.anchorMin = Vector2.zero;
+		area.anchorMax = Vector2.zero;
+		area.pivot = new Vector2(0.5f, 0.5f);
+		area.anchoredPosition = new Vector2(175f, 165f);
+		area.sizeDelta = new Vector2(300f, 300f);
+
+		var bg = area.gameObject.AddComponent<Image>();
+		bg.sprite = circle;
+		bg.color = new Color(0.02f, 0.02f, 0.02f, 0.42f);
+		bg.raycastTarget = true;
+
+		var ring = NewRect("Ring", area);
+		ring.anchorMin = Vector2.zero;
+		ring.anchorMax = Vector2.one;
+		ring.offsetMin = new Vector2(16f, 16f);
+		ring.offsetMax = new Vector2(-16f, -16f);
+		var ringImage = ring.gameObject.AddComponent<Image>();
+		ringImage.sprite = circle;
+		ringImage.color = new Color(1f, 1f, 1f, 0.16f);
+		ringImage.raycastTarget = false;
+
+		var knob = NewRect("Knob", area);
+		knob.anchorMin = new Vector2(0.5f, 0.5f);
+		knob.anchorMax = new Vector2(0.5f, 0.5f);
+		knob.pivot = new Vector2(0.5f, 0.5f);
+		knob.sizeDelta = new Vector2(130f, 130f);
+		var knobImage = knob.gameObject.AddComponent<Image>();
+		knobImage.sprite = circle;
+		knobImage.color = new Color(1f, 1f, 1f, 0.72f);
+		knobImage.raycastTarget = false;
+
+		var joystick = area.gameObject.AddComponent<VirtualJoystick>();
+		joystick.knob = knob;
+		joystick.radius = 95f;
+	}
+
+	private void BuildHand(RectTransform parent)
+	{
+		var button = NewCircleButton("HandButton", parent, new Vector2(1f, 1f), new Vector2(-130f, -130f), 170f,
+			new Color(1f, 0.62f, 0.15f, 0.92f));
+		var icon = NewRect("Icon", button.transform);
+		icon.anchorMin = Vector2.zero;
+		icon.anchorMax = Vector2.one;
+		icon.offsetMin = new Vector2(38f, 38f);
+		icon.offsetMax = new Vector2(-38f, -38f);
+		var image = icon.gameObject.AddComponent<Image>();
+		image.sprite = hand;
+		image.color = new Color(1f, 1f, 1f, 0.96f);
+		image.raycastTarget = false;
+
+		var hold = button.gameObject.AddComponent<HoldButton>();
+		hold.onDown = () =>
+		{
+			TouchInput.PressPrimary();
+			TouchInput.PrimaryHeld = true;
+		};
+		hold.onUp = () => { TouchInput.PrimaryHeld = false; };
+	}
+
+	private void BuildDrop(RectTransform parent)
+	{
+		var button = NewRect("DropButton", parent);
+		button.anchorMin = new Vector2(0.5f, 0f);
+		button.anchorMax = new Vector2(0.5f, 0f);
+		button.pivot = new Vector2(0.5f, 0f);
+		button.anchoredPosition = new Vector2(285f, 70f);
+		button.sizeDelta = new Vector2(360f, 130f);
+		var bg = button.gameObject.AddComponent<Image>();
+		bg.sprite = rounded;
+		bg.type = Image.Type.Sliced;
+		bg.color = new Color(0.02f, 0.02f, 0.02f, 0.62f);
+		bg.raycastTarget = true;
+
+		var label = NewText("Label", button, "TAP TO DROP\nby latrik", 34f, new Color(1f, 0.66f, 0.2f, 1f));
+		label.fontStyle = FontStyle.Bold;
+		label.alignment = TextAnchor.MiddleCenter;
+		Stretch(label.rectTransform);
+
+		var tap = button.gameObject.AddComponent<TapButton>();
+		tap.onTap = () => { TouchInput.PressDrop(); };
+	}
+
+	private void BuildSmallButtons(RectTransform parent)
+	{
+		AddSmall("ShootButton", parent, -70f, -290f, "TIR", () => { TouchInput.PressShoot(); });
+		AddSmall("TrapButton", parent, -70f, -390f, "F",
+			() => { TouchInput.PressSecondary(); TouchInput.SecondaryHeld = true; },
+			() => { TouchInput.SecondaryHeld = false; });
+		AddSmall("HideButton", parent, -70f, -490f, "R", () => { TouchInput.PressHide(); });
+		AddSmall("CrouchButton", parent, -70f, -590f, "C", () => { TouchInput.PressCrouch(); });
+	}
+
+	private void AddSmall(string name, RectTransform parent, float x, float y, string caption, Action onTap, Action onRelease = null)
+	{
+		var button = NewCircleButton(name, parent, new Vector2(1f, 1f), new Vector2(x, y), 90f,
+			new Color(0.02f, 0.02f, 0.02f, 0.5f));
+		var label = NewText("Label", button, caption, 30f, new Color(1f, 1f, 1f, 0.85f));
+		label.fontStyle = FontStyle.Bold;
+		label.alignment = TextAnchor.MiddleCenter;
+		Stretch(label.rectTransform);
+		if (onRelease != null)
+		{
+			var hold = button.gameObject.AddComponent<HoldButton>();
+			hold.onDown = onTap;
+			hold.onUp = onRelease;
+		}
+		else
+		{
+			var tap = button.gameObject.AddComponent<TapButton>();
+			tap.onTap = onTap;
+		}
+	}
+
+	private void BuildPause(RectTransform parent)
+	{
+		var button = NewCircleButton("PauseButton", parent, new Vector2(0f, 1f), new Vector2(100f, -80f), 92f,
+			new Color(0.02f, 0.02f, 0.02f, 0.5f));
+		var label = NewText("Label", button, "II", 34f, new Color(1f, 1f, 1f, 0.85f));
+		label.fontStyle = FontStyle.Bold;
+		label.alignment = TextAnchor.MiddleCenter;
+		Stretch(label.rectTransform);
+		var tap = button.gameObject.AddComponent<TapButton>();
+		tap.onTap = () => { TouchInput.PressPause(); };
+	}
+
+	private RectTransform NewCircleButton(string name, RectTransform parent, Vector2 anchor, Vector2 position, float size, Color color)
+	{
+		var rect = NewRect(name, parent);
+		rect.anchorMin = anchor;
+		rect.anchorMax = anchor;
+		rect.pivot = new Vector2(0.5f, 0.5f);
+		rect.anchoredPosition = position;
+		rect.sizeDelta = new Vector2(size, size);
+		var image = rect.gameObject.AddComponent<Image>();
+		image.sprite = circle;
+		image.color = color;
+		image.raycastTarget = true;
+		return rect;
+	}
+
+	private Text NewText(string name, RectTransform parent, string value, float size, Color color)
+	{
+		var rect = NewRect(name, parent);
+		rect.anchorMin = Vector2.zero;
+		rect.anchorMax = Vector2.one;
+		rect.offsetMin = Vector2.zero;
+		rect.offsetMax = Vector2.zero;
+		var text = rect.gameObject.AddComponent<Text>();
+		text.font = font;
+		text.text = value;
+		text.fontSize = Mathf.RoundToInt(size);
+		text.color = color;
+		text.alignment = TextAnchor.MiddleCenter;
+		text.horizontalOverflow = HorizontalWrapMode.Overflow;
+		text.verticalOverflow = VerticalWrapMode.Overflow;
+		text.raycastTarget = false;
+		return text;
+	}
+
+	private static void Stretch(RectTransform rect)
+	{
+		rect.anchorMin = Vector2.zero;
+		rect.anchorMax = Vector2.one;
+		rect.offsetMin = Vector2.zero;
+		rect.offsetMax = Vector2.zero;
+	}
+
+	private static RectTransform NewRect(string name, Transform parent)
+	{
+		var go = new GameObject(name, typeof(RectTransform));
+		go.transform.SetParent(parent, false);
+		return (RectTransform)go.transform;
+	}
+
+	private static Font LoadFont()
+	{
+		try
+		{
+			var f = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+			if (f != null) return f;
+		}
+		catch { }
+		try { return Font.CreateDynamicFontFromOSFont(new[] { "Arial", "Helvetica", "Helvetica Neue" }, 32); }
+		catch { return null; }
+	}
+
+	private static Sprite MakeCircle(int size)
+	{
+		var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+		tex.wrapMode = TextureWrapMode.Clamp;
+		tex.filterMode = FilterMode.Bilinear;
+		var pixels = new Color32[size * size];
+		float radius = size * 0.5f - 1f;
+		float center = size * 0.5f;
+		for (int y = 0; y < size; y++)
+		{
+			for (int x = 0; x < size; x++)
+			{
+				float dx = x + 0.5f - center;
+				float dy = y + 0.5f - center;
+				float alpha = Mathf.Clamp01(radius - Mathf.Sqrt(dx * dx + dy * dy) + 0.5f);
+				pixels[y * size + x] = new Color32(255, 255, 255, (byte)(alpha * 255f));
+			}
+		}
+		tex.SetPixels32(pixels);
+		tex.Apply();
+		return Sprite.Create(tex, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), 100f);
+	}
+
+	private static Sprite MakeRoundedRect(int width, int height, int radius)
+	{
+		var tex = new Texture2D(width, height, TextureFormat.RGBA32, false);
+		tex.wrapMode = TextureWrapMode.Clamp;
+		tex.filterMode = FilterMode.Bilinear;
+		var pixels = new Color32[width * height];
+		float halfW = width * 0.5f;
+		float halfH = height * 0.5f;
+		float r = radius;
+		for (int y = 0; y < height; y++)
+		{
+			for (int x = 0; x < width; x++)
+			{
+				float px = Mathf.Abs(x + 0.5f - halfW) - (halfW - r);
+				float py = Mathf.Abs(y + 0.5f - halfH) - (halfH - r);
+				float outside = Mathf.Sqrt(Mathf.Max(px, 0f) * Mathf.Max(px, 0f) + Mathf.Max(py, 0f) * Mathf.Max(py, 0f));
+				float inside = Mathf.Min(Mathf.Max(px, py), 0f);
+				float dist = outside + inside - r;
+				float alpha = Mathf.Clamp01(0.5f - dist);
+				pixels[y * width + x] = new Color32(255, 255, 255, (byte)(alpha * 255f));
+			}
+		}
+		tex.SetPixels32(pixels);
+		tex.Apply();
+		return Sprite.Create(tex, new Rect(0f, 0f, width, height), new Vector2(0.5f, 0.5f), 100f, 0,
+			SpriteMeshType.FullRect, new Vector4(radius, radius, radius, radius));
+	}
+
+	// Simple procedural "hand" glyph so the button does not depend on an emoji font being present.
+	private static Sprite MakeHandIcon(int size)
+	{
+		var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+		tex.wrapMode = TextureWrapMode.Clamp;
+		tex.filterMode = FilterMode.Bilinear;
+		var pixels = new Color32[size * size];
+		float s = size / 128f;
+		for (int y = 0; y < size; y++)
+		{
+			for (int x = 0; x < size; x++)
+			{
+				Vector2 p = new Vector2(x / s, y / s);
+				float d = RoundedBox(p, new Vector2(64f, 52f), new Vector2(30f, 27f), 12f);
+				d = Mathf.Min(d, Capsule(p, new Vector2(43f, 76f), new Vector2(43f, 107f), 7f));
+				d = Mathf.Min(d, Capsule(p, new Vector2(57f, 78f), new Vector2(57f, 114f), 7f));
+				d = Mathf.Min(d, Capsule(p, new Vector2(71f, 78f), new Vector2(71f, 111f), 7f));
+				d = Mathf.Min(d, Capsule(p, new Vector2(85f, 73f), new Vector2(85f, 102f), 6.5f));
+				d = Mathf.Min(d, Capsule(p, new Vector2(38f, 57f), new Vector2(21f, 82f), 9f));
+				float alpha = Mathf.Clamp01(0.6f - d);
+				pixels[y * size + x] = new Color32(255, 255, 255, (byte)(alpha * 255f));
+			}
+		}
+		tex.SetPixels32(pixels);
+		tex.Apply();
+		return Sprite.Create(tex, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), 100f);
+	}
+
+	private static float RoundedBox(Vector2 p, Vector2 center, Vector2 half, float radius)
+	{
+		Vector2 d = new Vector2(Mathf.Abs(p.x - center.x), Mathf.Abs(p.y - center.y)) - half + new Vector2(radius, radius);
+		return Mathf.Sqrt(Mathf.Max(d.x, 0f) * Mathf.Max(d.x, 0f) + Mathf.Max(d.y, 0f) * Mathf.Max(d.y, 0f))
+			+ Mathf.Min(Mathf.Max(d.x, d.y), 0f) - radius;
+	}
+
+	private static float Capsule(Vector2 p, Vector2 a, Vector2 b, float radius)
+	{
+		Vector2 pa = p - a;
+		Vector2 ba = b - a;
+		float h = Mathf.Clamp01(Vector2.Dot(pa, ba) / Vector2.Dot(ba, ba));
+		return (pa - ba * h).magnitude - radius;
+	}
+}
+
+public class VirtualJoystick : MonoBehaviour, IPointerDownHandler, IDragHandler, IPointerUpHandler
+{
+	public RectTransform knob;
+	public float radius = 95f;
+	private bool captured;
+
+	public void OnPointerDown(PointerEventData eventData)
+	{
+		captured = true;
+		UpdateStick(eventData);
+	}
+
+	public void OnDrag(PointerEventData eventData)
+	{
+		if (captured) UpdateStick(eventData);
+	}
+
+	public void OnPointerUp(PointerEventData eventData)
+	{
+		captured = false;
+		if (knob != null) knob.anchoredPosition = Vector2.zero;
+		TouchInput.SetMove(Vector2.zero);
+	}
+
+	private void UpdateStick(PointerEventData eventData)
+	{
+		Vector2 local;
+		if (!RectTransformUtility.ScreenPointToLocalPointInRectangle((RectTransform)transform, eventData.position, null, out local))
+			return;
+		local = Vector2.ClampMagnitude(local, radius);
+		if (knob != null) knob.anchoredPosition = local;
+		TouchInput.SetMove(local / radius);
+	}
+}
+
+public class LookPad : MonoBehaviour, IPointerDownHandler, IDragHandler, IPointerUpHandler
+{
+	private int pointerId = int.MinValue;
+
+	public void OnPointerDown(PointerEventData eventData)
+	{
+		if (pointerId != int.MinValue) return;
+		pointerId = eventData.pointerId;
+	}
+
+	public void OnDrag(PointerEventData eventData)
+	{
+		if (eventData.pointerId != pointerId) return;
+		float dpiScale = Screen.dpi > 1f ? 160f / Screen.dpi : 1f;
+		TouchInput.AddLook(eventData.delta * (0.1f * dpiScale));
+	}
+
+	public void OnPointerUp(PointerEventData eventData)
+	{
+		if (eventData.pointerId == pointerId) pointerId = int.MinValue;
+	}
+}
+
+public class TapButton : MonoBehaviour, IPointerDownHandler
+{
+	public Action onTap;
+	public void OnPointerDown(PointerEventData eventData)
+	{
+		if (onTap != null) onTap();
+	}
+}
+
+public class HoldButton : MonoBehaviour, IPointerDownHandler, IPointerUpHandler
+{
+	public Action onDown;
+	public Action onUp;
+	public void OnPointerDown(PointerEventData eventData)
+	{
+		if (onDown != null) onDown();
+	}
+	public void OnPointerUp(PointerEventData eventData)
+	{
+		if (onUp != null) onUp();
+	}
+}
+
+===== Assets/Scripts/Assembly-CSharp/TouchInput.cs (105 lignes) =====
+using System.Collections.Generic;
+using UnityEngine;
+
+// Shared virtual input state for the mobile (iOS/Android) touch controls.
+// TouchControls fills it from the on-screen UI; the gameplay scripts read it next to
+// the regular keyboard/mouse checks, so the desktop build keeps working unchanged.
+public static class TouchInput
+{
+	public static bool Enabled;
+
+	// Movement stick, -1..1 on both axes (x = strafe, y = forward).
+	public static Vector2 Move;
+
+	// Accumulated look drag for the current frame (already scaled like a mouse axis).
+	public static Vector2 LookDelta;
+
+	// One-frame presses. They stay set for one extra frame so a press is never lost
+	// depending on whether the EventSystem or the gameplay scripts run first.
+	public static bool PrimaryPressed;      // hand / interact (E)
+	public static bool DropPressed;         // drop (Space)
+	public static bool ShootPressed;        // shoot (Mouse0)
+	public static bool SecondaryPressed;    // traps / car start (F)
+	public static bool CrouchPressed;       // crouch (C)
+	public static bool HidePressed;         // enter/leave hiding spot (R)
+	public static bool PausePressed;        // pause (Escape)
+
+	// Held state for interactions that need the key to stay down.
+	public static bool PrimaryHeld;
+	public static bool SecondaryHeld;
+
+	private static int primaryFrame = -100;
+	private static int dropFrame = -100;
+	private static int shootFrame = -100;
+	private static int secondaryFrame = -100;
+	private static int crouchFrame = -100;
+	private static int hideFrame = -100;
+	private static int pauseFrame = -100;
+
+	private static readonly Dictionary<string, int> Seen = new Dictionary<string, int>();
+
+	public static void PressPrimary() { PrimaryPressed = true; primaryFrame = Time.frameCount; }
+	public static void PressDrop() { DropPressed = true; dropFrame = Time.frameCount; }
+	public static void PressShoot() { ShootPressed = true; shootFrame = Time.frameCount; }
+	public static void PressSecondary() { SecondaryPressed = true; secondaryFrame = Time.frameCount; }
+	public static void PressCrouch() { CrouchPressed = true; crouchFrame = Time.frameCount; }
+	public static void PressHide() { HidePressed = true; hideFrame = Time.frameCount; }
+	public static void PressPause() { PausePressed = true; pauseFrame = Time.frameCount; }
+
+	// Each consumer only handles a given press once, even if its Update runs during the
+	// press frame and again during the grace frame.
+	public static bool PrimaryDown(string consumer) { return Down(PrimaryPressed, primaryFrame, consumer); }
+	public static bool DropDown(string consumer) { return Down(DropPressed, dropFrame, consumer); }
+	public static bool ShootDown(string consumer) { return Down(ShootPressed, shootFrame, consumer); }
+	public static bool SecondaryDown(string consumer) { return Down(SecondaryPressed, secondaryFrame, consumer); }
+	public static bool CrouchDown(string consumer) { return Down(CrouchPressed, crouchFrame, consumer); }
+	public static bool HideDown(string consumer) { return Down(HidePressed, hideFrame, consumer); }
+	public static bool PauseDown(string consumer) { return Down(PausePressed, pauseFrame, consumer); }
+
+	private static bool Down(bool pressed, int frame, string consumer)
+	{
+		if (!pressed) return false;
+		int last;
+		Seen.TryGetValue(consumer, out last);
+		if (last >= frame) return false;
+		Seen[consumer] = frame;
+		return true;
+	}
+
+	public static void SetMove(Vector2 value)
+	{
+		Move = Vector2.ClampMagnitude(value, 1f);
+	}
+
+	public static void AddLook(Vector2 delta)
+	{
+		LookDelta += delta;
+	}
+
+	public static void ResetFrame()
+	{
+		LookDelta = Vector2.zero;
+		int now = Time.frameCount;
+		if (now - primaryFrame > 1) PrimaryPressed = false;
+		if (now - dropFrame > 1) DropPressed = false;
+		if (now - shootFrame > 1) ShootPressed = false;
+		if (now - secondaryFrame > 1) SecondaryPressed = false;
+		if (now - crouchFrame > 1) CrouchPressed = false;
+		if (now - hideFrame > 1) HidePressed = false;
+		if (now - pauseFrame > 1) PausePressed = false;
+	}
+
+	public static void ResetAll()
+	{
+		PrimaryPressed = DropPressed = ShootPressed = SecondaryPressed = false;
+		CrouchPressed = HidePressed = PausePressed = false;
+		primaryFrame = dropFrame = shootFrame = secondaryFrame = -100;
+		crouchFrame = hideFrame = pauseFrame = -100;
+		Seen.Clear();
+		Move = Vector2.zero;
+		LookDelta = Vector2.zero;
+		PrimaryHeld = false;
+		SecondaryHeld = false;
+		Enabled = false;
+	}
+}

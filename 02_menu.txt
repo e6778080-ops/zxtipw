@@ -1,0 +1,3899 @@
+
+===== Assets/Scripts/Assembly-CSharp/Activate_Splash.Ported.cs (20 lignes) =====
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using TMPro;
+using UnityEngine;
+using UnityEngine.AI;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+// Ported from Annotated-Pseudocode/Activate_Splash.c (Granny Legacy, IL2CPP x64).
+public partial class Activate_Splash
+{
+	private void OnTriggerEnter(Collider other)
+	{
+		if (other.gameObject.tag == "Player")
+		{
+			WS.CanSplash = true;
+		}
+	}
+}
+
+===== Assets/Scripts/Assembly-CSharp/Activate_Splash.cs (6 lignes) =====
+using UnityEngine;
+
+public partial class Activate_Splash : MonoBehaviour
+{
+	public WaterSplash WS;
+}
+
+===== Assets/Scripts/Assembly-CSharp/CameraMenu.Ported.cs (31 lignes) =====
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using TMPro;
+using UnityEngine;
+using UnityEngine.AI;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+// Ported from Annotated-Pseudocode/CameraMenu.c (Granny Legacy, IL2CPP x64).
+public partial class CameraMenu
+{
+	private void Update()
+	{
+		if (!Input.GetMouseButtonDown(0))
+		{
+			return;
+		}
+		Ray ray = Camera.main.ScreenPointToRay(Input.mousePosition);
+		if (!Physics.Raycast(ray, out RaycastHit hit, float.PositiveInfinity) || hit.collider.gameObject.name != "ColliderTraps")
+		{
+			return;
+		}
+		hit.collider.gameObject.SetActive(false);
+		BearTrap1.GetComponent<Animation>().Play("Beartrap");
+		BearTrap1.GetComponent<AudioSource>().Play();
+		BearTrap2.GetComponent<Animation>().Play("Beartrap");
+		BearTrap2.GetComponent<AudioSource>().Play();
+		GrannyLook.CrossFade("Granny_Suspicious", 0.4f);
+	}
+}
+
+===== Assets/Scripts/Assembly-CSharp/CameraMenu.cs (8 lignes) =====
+using UnityEngine;
+
+public partial class CameraMenu : MonoBehaviour
+{
+	public GameObject BearTrap1;
+	public GameObject BearTrap2;
+	public Animation GrannyLook;
+}
+
+===== Assets/Scripts/Assembly-CSharp/CounterShop.Ported.cs (28 lignes) =====
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using TMPro;
+using UnityEngine;
+using UnityEngine.AI;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+// Ported from Annotated-Pseudocode/CounterShop.c (Granny Legacy, IL2CPP x64).
+public partial class CounterShop
+{
+	public CounterShop() { CurrentList = 1; }
+	private void Update()
+	{
+	    int page = CurrentList == 1 ? 1 : CurrentList == 2 ? 2 : CurrentList == 3 ? 3 : CurrentList == 4 ? 4 : 0;
+	    if (page != 0)
+	    {
+	        ListNumb.text = page + " / 4";
+	        BackB.SetActive(page != 1); NextB.SetActive(page != 4);
+	        L1.SetActive(page == 1); L2.SetActive(page == 2); L3.SetActive(page == 3); L4.SetActive(page == 4);
+	    }
+	    bool open = Inventory.activeSelf;
+	    if (DisableOnInventory != null) foreach (var o in DisableOnInventory) o.SetActive(!open);
+	}
+	public void Back() { CurrentList -= 1; }
+	public void Next() { CurrentList += 1; }
+}
+
+===== Assets/Scripts/Assembly-CSharp/CounterShop.cs (16 lignes) =====
+using TMPro;
+using UnityEngine;
+
+public partial class CounterShop : MonoBehaviour
+{
+	public TMP_Text ListNumb;
+	public float CurrentList;
+	public GameObject NextB;
+	public GameObject BackB;
+	public GameObject L1;
+	public GameObject L2;
+	public GameObject L3;
+	public GameObject L4;
+	public GameObject Inventory;
+	public GameObject[] DisableOnInventory;
+}
+
+===== Assets/Scripts/Assembly-CSharp/GameJoltMenu.Ported.cs (136 lignes) =====
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using TMPro;
+using UnityEngine;
+using UnityEngine.AI;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+// Ported from Annotated-Pseudocode/GameJoltMenu.c (Granny Legacy, IL2CPP x64).
+public partial class GameJoltMenu
+{
+	public GameJoltMenu()
+	{
+	    AvailableToTrophy = true;
+	    tierNames = new[] { "Rainbow", "Pink", "Purple", "Red", "Yellow", "Orange", "Green", "Blue", "Grey", "Brown" };
+	    itemNames = new[] { "CarKey", "WPKey", "Screwdriver", "Pliers", "ChainCutter" };
+	}
+	private void Start() { StartCoroutine(AvailabilityGone()); }
+	// Game Jolt: shows the signed-in user, syncs trophies and unlocked item skins with the cloud once per session, and
+	// (in the first 6 seconds) unlocks the trophies for achievements already earned locally.
+	private void Update()
+	{
+	    var api = GameJolt.API.GameJoltAPI.Instance;
+	    // Restoration guard: the GameJolt API object is missing when the menu runs in the editor.
+	    if (api == null || api.CurrentUser == null)
+	    {
+	        UsernameText.text = "Not signed in";
+	        sessionSynced = false;
+	    }
+	    else
+	    {
+	        UsernameText.text = "Signed in as: " + api.CurrentUser.Name;
+	        if (!sessionSynced)
+	        {
+	            sessionSynced = true;
+	            GameJolt.API.Trophies.Get(trophies =>
+	            {
+	                if (trophies == null) return;
+	                bool changed = false;
+	                foreach (var trophy in trophies)
+	                {
+	                    if (trophy == null || !trophy.Unlocked) continue;
+	                    string key = KeyGrabTrophyID(trophy.ID);
+	                    if (!string.IsNullOrEmpty(key) && PlayerPrefs.GetInt(key) != 1) { PlayerPrefs.SetInt(key, 1); changed = true; }
+	                }
+	                if (changed) PlayerPrefs.Save();
+	            });
+	            GameJolt.API.DataStore.Get("unlocked_skins", false, SyncSkins);
+	        }
+	    }
+	    if (!AvailableToTrophy) return;
+	    var trophyPrefs = new (string pref, int id)[] {
+	        ("NoDie", 0x4531a), ("EX_Robo", 0x45317), ("EX_Both", 0x45318), ("IM_Both", 0x45319), ("HOL_Esc", 0x4531c),
+	        ("SlendrinaUnlock", 0x45316), ("IM_NoWP", 0x4531b), ("HOL_AllRoutesExtrasBoth", 0x4531d), ("EX_Door", 0x4542d),
+	        ("EX_Car", 0x4542b), ("EX_Pipe", 0x4542c), ("Unseen", 0x4542e), ("NoWP", 0x4542f), ("HARD_Pipe", 0x45427),
+	        ("HARD_Car", 0x45428), ("HARD_BothRobo", 0x45429), ("HARD_NoDyingBoth", 0x4542a), ("EX_BothRobo", 0x45430),
+	        ("EX_AllRouteNo", 0x45431), ("EX_AllRouteYes", 0x45432), ("IM_Door", 0x45433), ("IM_Car", 0x45434),
+	        ("IM_Pipe", 0x45435), ("IM_Robo", 0x45436), ("IM_NoSee", 0x45437), ("HOL_Robo", 0x45438), ("HOL_Both", 0x45439) };
+	    foreach (var t in trophyPrefs) if (PlayerPrefs.GetInt(t.pref) == 1) GameJolt.API.Trophies.Unlock(t.id);
+	}
+	// Cloud skins: unlocks the skins saved in the cloud locally, then uploads the local ones ("<tier>_<item>") the cloud lacks.
+	private void SyncSkins(string cloudJson)
+	{
+	    var data = new CloudSkinData { skinKeys = new List<string>() };
+	    if (!string.IsNullOrEmpty(cloudJson))
+	    {
+	        data = JsonUtility.FromJson<CloudSkinData>(cloudJson);
+	        if (data == null || data.skinKeys == null) return;
+	        bool unlocked = false;
+	        foreach (var key in data.skinKeys) if (PlayerPrefs.GetInt(key) != 1) { PlayerPrefs.SetInt(key, 1); unlocked = true; }
+	        if (unlocked) PlayerPrefs.Save();
+	    }
+	    bool added = false;
+	    foreach (var tier in tierNames)
+	        foreach (var item in itemNames)
+	        {
+	            string key = tier + "_" + item;
+	            if (PlayerPrefs.GetInt(key) != 1) continue;
+	            if (data == null || data.skinKeys == null) return;
+	            if (!data.skinKeys.Contains(key)) { data.skinKeys.Add(key); added = true; }
+	        }
+	    if (added) GameJolt.API.DataStore.Set("unlocked_skins", JsonUtility.ToJson(data), false, success => { });
+	}
+	public void SkinToCloud(string newSkinKey)
+	{
+	    GameJolt.API.DataStore.Get("unlocked_skins", false, cloudJson =>
+	    {
+	        var data = new CloudSkinData { skinKeys = new List<string>() };
+	        if (!string.IsNullOrEmpty(cloudJson)) data = JsonUtility.FromJson<CloudSkinData>(cloudJson);
+	        if (data == null || data.skinKeys == null || data.skinKeys.Contains(newSkinKey)) return;
+	        data.skinKeys.Add(newSkinKey);
+	        GameJolt.API.DataStore.Set("unlocked_skins", JsonUtility.ToJson(data), false, success =>
+	        {
+	            if (success) Debug.Log("Cloud saved new skin unlock: " + newSkinKey);
+	        });
+	    });
+	}
+	private string KeyGrabTrophyID(int id)
+	{
+	    switch (id)
+	    {
+	        case 0x45316: return "SlendrinaUnlock";
+	        case 0x45317: return "EX_Robo";
+	        case 0x45318: return "EX_Both";
+	        case 0x45319: return "IM_Both";
+	        case 0x4531a: return "NoDie";
+	        case 0x4531b: return "IM_NoWP";
+	        case 0x4531c: return "HOL_Esc";
+	        case 0x4531d: return "HOL_AllRoutesExtrasBoth";
+	        case 0x45427: return "HARD_Pipe";
+	        case 0x45428: return "HARD_Car";
+	        case 0x45429: return "HARD_BothRobo";
+	        case 0x4542a: return "HARD_NoDyingBoth";
+	        case 0x4542b: return "EX_Car";
+	        case 0x4542c: return "EX_Pipe";
+	        case 0x4542d: return "EX_Door";
+	        case 0x4542e: return "Unseen";
+	        case 0x4542f: return "NoWP";
+	        case 0x45430: return "EX_BothRobo";
+	        case 0x45431: return "EX_AllRouteNo";
+	        case 0x45432: return "EX_AllRouteYes";
+	        case 0x45433: return "IM_Door";
+	        case 0x45434: return "IM_Car";
+	        case 0x45435: return "IM_Pipe";
+	        case 0x45436: return "IM_Robo";
+	        case 0x45437: return "IM_NoSee";
+	        case 0x45438: return "HOL_Robo";
+	        case 0x45439: return "HOL_Both";
+	        default: return null;
+	    }
+	}
+	private IEnumerator AvailabilityGone() { yield return new WaitForSeconds(6); AvailableToTrophy = false; }
+	public void SignInStart() { GameJolt.UI.GameJoltUI.Instance.ShowSignIn(); }
+	public void UnlockTrophy(int t) { GameJolt.API.Trophies.Unlock(t); }
+}
+
+===== Assets/Scripts/Assembly-CSharp/GameJoltMenu.cs (12 lignes) =====
+using System.Collections;
+using TMPro;
+using UnityEngine;
+
+public partial class GameJoltMenu : MonoBehaviour
+{
+	public TMP_Text UsernameText;
+	public bool AvailableToTrophy;
+	public bool sessionSynced;
+	public string[] tierNames;
+	public string[] itemNames;
+}
+
+===== Assets/Scripts/Assembly-CSharp/ItemRepositionSeed.Ported.cs (61 lignes) =====
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using TMPro;
+using UnityEngine;
+using UnityEngine.AI;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+// Ported from Annotated-Pseudocode/ItemRepositionSeed.c (Granny Legacy, IL2CPP x64).
+public partial class ItemRepositionSeed
+{
+	// Seeded runs: an item dropped into this trigger sends the matching scene item to this spot's "SpotReposition_<item>" child.
+	public void Awake()
+	{
+	    itemMap = new Dictionary<string, (Transform, string)> {
+	        { "Pliers", (Pliers, "SpotReposition_Pliers") }, { "MasterKey", (MasterKey, "SpotReposition_MasterKey") },
+	        { "Hammer", (Hammer, "SpotReposition_Hammer") }, { "PDKey", (PDKey, "SpotReposition_PDKey") },
+	        { "Code", (Code, "SpotReposition_Code") }, { "SafeKey", (SafeKey, "SpotReposition_SafeKey") },
+	        { "WPKey", (WPKey, "SpotReposition_WPKey") }, { "Battery", (Battery, "SpotReposition_Battery") },
+	        { "Winch", (Winch, "SpotReposition_Winch") }, { "Melon", (Melon, "SpotReposition_Melon") },
+	        { "PlayKey", (PlayHouseKey, "SpotReposition_PlayHouseKey") }, { "RedCog", (RedCog, "SpotReposition_Cogs") },
+	        { "OrangeCog", (OrangeCog, "SpotReposition_Cogs") }, { "Shotgun_Barrel", (Barrel, "SpotReposition_Barrel") },
+	        { "Shotgun_Buttstock", (Buttstock, "SpotReposition_Buttstock") }, { "Shotgun_Trigger", (Trigger, "SpotReposition_Trigger") },
+	        { "CarKey", (CarKey, "SpotReposition_CarKey") }, { "SparkPlug", (SparkPlug, "SpotReposition_SparkPlug") },
+	        { "Gas", (Gas, "SpotReposition_Gas") }, { "Engine", (Engine, "SpotReposition_Engine") },
+	        { "CarBattery", (CarBattery, "SpotReposition_CarBattery") }, { "Wrench", (Wrench, "SpotReposition_Wrench") },
+	        { "Book", (Book, "SpotReposition_Book") }, { "Meat", (Meat, "SpotReposition_Meat") },
+	        { "SPKey", (SPKey, "SpotReposition_SPKey") }, { "Remote", (Remote, "SpotReposition_Remote") },
+	        { "BirdSeed", (BirdSeed, "SpotReposition_Seed") }, { "WheelCrank", (WheelCrank, "SpotReposition_WheelCrank") },
+	        { "ChainCutter", (ChainCutter, "SpotReposition_ChainCutter") }, { "WoodenStick", (WoodenStick, "SpotReposition_Stick") },
+	        { "RustyKey", (RustyKey, "SpotReposition_RustyKey") }, { "RoboData", (RoboData, "SpotReposition_Data") },
+	        { "ElectricBaton", (Baton, "SpotReposition_Baton") }, { "CabinetKey", (ECKey, "SpotReposition_ECKey") },
+	        { "Fuse", (Fuse, "SpotReposition_Fuse") } };
+	}
+	public void OnTriggerEnter(Collider other)
+	{
+	    if (other.gameObject.layer != LayerMask.NameToLayer("Item") || RepositionedItem) return;
+	    var data = other.GetComponent<ItemSeedData>();
+	    if (data != null)
+	    {
+	        (Transform, string) entry;
+	        if (itemMap.TryGetValue(data.itemName, out entry))
+	        {
+	            var spot = FindChildByName(transform, entry.Item2);
+	            if (spot != null && entry.Item1 != null)
+	            {
+	                entry.Item1.position = spot.position;
+	                entry.Item1.rotation = spot.rotation;
+	                RepositionedItem = true;
+	            }
+	        }
+	    }
+	    if (Rigid) other.GetComponent<Rigidbody>().isKinematic = false;
+	}
+	public Transform FindChildByName(Transform parent, string name)
+	{
+	    foreach (Transform child in parent) if (child.name == name) return child;
+	    return null;
+	}
+}
+
+===== Assets/Scripts/Assembly-CSharp/ItemRepositionSeed.cs (45 lignes) =====
+using System.Collections.Generic;
+using UnityEngine;
+
+public partial class ItemRepositionSeed : MonoBehaviour
+{
+	public bool RepositionedItem;
+	public Transform Pliers;
+	public Transform MasterKey;
+	public Transform Hammer;
+	public Transform PDKey;
+	public Transform Code;
+	public Transform SafeKey;
+	public Transform WPKey;
+	public Transform Battery;
+	public Transform Winch;
+	public Transform Melon;
+	public Transform PlayHouseKey;
+	public Transform RedCog;
+	public Transform OrangeCog;
+	public Transform Barrel;
+	public Transform Buttstock;
+	public Transform Trigger;
+	public Transform CarKey;
+	public Transform SparkPlug;
+	public Transform Gas;
+	public Transform Engine;
+	public Transform CarBattery;
+	public Transform Wrench;
+	public Transform Book;
+	public Transform Meat;
+	public Transform SPKey;
+	public Transform Remote;
+	public Transform BirdSeed;
+	public Transform WheelCrank;
+	public Transform ChainCutter;
+	public Transform WoodenStick;
+	public Transform RustyKey;
+	public Transform RoboData;
+	public Transform Baton;
+	public Transform ECKey;
+	public Transform Fuse;
+	public bool Rigid;
+
+	public Dictionary<string, (Transform, string)> itemMap;
+}
+
+===== Assets/Scripts/Assembly-CSharp/ItemSeedData.Ported.cs (21 lignes) =====
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using TMPro;
+using UnityEngine;
+using UnityEngine.AI;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+// Ported from Annotated-Pseudocode/ItemSeedData.c (Granny Legacy, IL2CPP x64).
+public partial class ItemSeedData
+{
+	public void OnDestroy()
+	{
+		WeightController controller = UnityEngine.Object.FindObjectOfType<WeightController>();
+		if (controller != null)
+		{
+			controller.RemoveItem(this);
+		}
+	}
+}
+
+===== Assets/Scripts/Assembly-CSharp/ItemSeedData.cs (10 lignes) =====
+using System.Collections.Generic;
+using UnityEngine;
+
+public partial class ItemSeedData : MonoBehaviour
+{
+	public string itemName;
+	[Tooltip("1=escape-only, 2=escape+puzzle, 3=puzzle-only, 3=free")]
+	public int category;
+	public List<string> containedItems;
+}
+
+===== Assets/Scripts/Assembly-CSharp/MainMenu.Ported.cs (365 lignes) =====
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using TMPro;
+using UnityEngine;
+using UnityEngine.AI;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+using UnityEngine.Rendering.PostProcessing;
+
+// Ported from Annotated-Pseudocode/MainMenu.c (Granny Legacy, IL2CPP x64).
+public partial class MainMenu
+{
+	// Restored from MainMenu.c and <Timerloading>d__193, including the original preference keys.
+	private struct MenuToggle
+	{
+		public Toggle Control;
+		public string Key;
+		public MenuToggle(Toggle control, string key) { Control = control; Key = key; }
+	}
+	private struct MenuSlider
+	{
+		public Slider Control;
+		public string Key;
+		public MenuSlider(Slider control, string key) { Control = control; Key = key; }
+	}
+	private MenuToggle[] savedToggles;
+	private MenuSlider[] savedSliders;
+	private bool preferencesDirty;
+	private bool loading;
+	private int appliedQuality = -1;
+
+	private void Start()
+	{
+		// Decompile tweak: start with plenty of coins (topped up if the save has fewer).
+		if (PlayerPrefs.GetFloat("Coins", 0f) < 10000f) PlayerPrefs.SetFloat("Coins", 10000f);
+		if (BlackFade != null) BlackFade.CrossFadeAlpha(0f, 0.4f, false);
+		if (MusicMenu != null) MusicMenu.volume = 0.5f;
+		if (BGSound != null) BGSound.volume = 0.7f;
+		Cursor.visible = true;
+		Cursor.lockState = CursorLockMode.None;
+		SetObject(Cam, true);
+		if (Profile != null)
+		{
+			Profile.TryGetSettings(out AO);
+			Profile.TryGetSettings(out MB);
+			Profile.TryGetSettings(out CA);
+			Profile.TryGetSettings(out V);
+			Profile.TryGetSettings(out DOF);
+			Profile.TryGetSettings(out G);
+			Profile.TryGetSettings(out B);
+		}
+		if (V != null) V.intensity.value = 0f;
+		if (G != null) G.intensity.value = 0f;
+		if (CA != null) CA.intensity.value = 0f;
+		if (DOF != null) { DOF.enabled.value = true; DOF.focalLength.value = 1f; }
+		if (Bloom != null) Bloom.enabled = false;
+		if (string.IsNullOrEmpty(PlayerPrefsTest)) PlayerPrefsTest = "Volume";
+		float volume = PlayerPrefs.GetFloat(PlayerPrefsTest, 1f);
+		if (Volume != null) { Volume.SetValueWithoutNotify(volume); Volume.onValueChanged.AddListener(SetVolume); }
+		SetVolume(volume);
+		if (GrannyP != null && PosGrannySpawn != null) GrannyP.transform.position = PosGrannySpawn.position;
+		if (PlayerPrefs.GetInt("NewPlayerJoin", 0) == 0)
+		{
+			PlayerPrefs.SetInt("NewPlayerJoin", 1);
+			PlayerPrefs.SetInt("Diff", 1);
+			PlayerPrefs.SetInt("FlashL", 0);
+			PlayerPrefs.SetInt("GrannyWP", 0);
+			PlayerPrefs.SetInt("Granny", 1);
+			PlayerPrefs.SetInt("Music", 1);
+			PlayerPrefs.SetInt("FOV", 1);
+			PlayerPrefs.SetInt("MoreTraps", 0);
+			PlayerPrefs.SetInt("Limping", 1);
+			PlayerPrefs.SetInt("CURVERSION", 8);
+			PlayerPrefs.SetInt("Quality", 3);
+			PlayerPrefs.SetInt("OcclusionCullingOP", 1);
+			PlayerPrefs.SetInt("RandomSeed", 1);
+			PlayerPrefs.SetInt("SlendrinaEnemy", 0);
+			PlayerPrefs.SetString("PrimaryInt_KEY", "E");
+			PlayerPrefs.SetString("SecondaryInt_KEY", "F");
+			PlayerPrefs.SetString("Dropping_KEY", "Space");
+			PlayerPrefs.SetString("Crouch_KEY", "C");
+			PlayerPrefs.SetString("WP_KEY", "Mouse0");
+		}
+		PlayerPrefs.SetInt("RoboDesigns", 0);
+		PlayerPrefs.SetInt("SPE", 0);
+		savedToggles = new[]
+		{
+			new MenuToggle(ExtraLocks, "EL"), new MenuToggle(Vsync, "V"),
+			new MenuToggle(NM, "Textures"), new MenuToggle(Music, "Music"),
+			new MenuToggle(Dark, "Dark"), new MenuToggle(Granny, "Granny"),
+			new MenuToggle(Spider, "Arachno"), new MenuToggle(Extras, "Extras"),
+			new MenuToggle(Trap, "PoisonTrap"), new MenuToggle(ExTraps, "MoreTraps"),
+			new MenuToggle(Flash, "FlashL"), new MenuToggle(Smooth, "SmoothM"),
+			new MenuToggle(DarkOptionToggle = CreateDarkOptionToggle(), "DarkOption"),
+			new MenuToggle(Lights, "LightsHouse"), new MenuToggle(Slendrina, "SlendrinaEnemy"),
+			new MenuToggle(Limping, "Limping"), new MenuToggle(FlashLight, "FlashLightIsOn"),
+			new MenuToggle(Glitches, "GlitchesAndShit"), new MenuToggle(MotionBlur, "EFFECT_MB"),
+			new MenuToggle(ChaseEffect, "EFFECT_CC"), new MenuToggle(AmbientOcclusion, "EFFECT_AMB"),
+			new MenuToggle(NightmareFogToggle = CreateNightmareFogToggle(), "NightmareFog"),
+		};
+		RefreshPurchases();
+		if (SP != null) SP.SetIsOnWithoutNotify(false);
+		if (Robot != null) Robot.SetIsOnWithoutNotify(false);
+		savedSliders = new[]
+		{
+			new MenuSlider(Difficulty, "Diff"), new MenuSlider(PresetS, "PresetChoosin"),
+			new MenuSlider(FOV, "FOV"), new MenuSlider(VersionControl, "CURVERSION"),
+			new MenuSlider(Outlines, "Outlines"), new MenuSlider(CustomChase, "Chase"),
+			new MenuSlider(Quality, "Quality"), new MenuSlider(Holiday, "Holiday"),
+			new MenuSlider(Grandpa, "Grandpa"), new MenuSlider(GrannyWP, "GrannyWP"),
+		};
+		foreach (var binding in savedToggles)
+			if (binding.Control != null) binding.Control.SetIsOnWithoutNotify(PlayerPrefs.GetInt(binding.Key, 0) == 1);
+		foreach (var binding in savedSliders)
+			if (binding.Control != null) binding.Control.SetValueWithoutNotify(PlayerPrefs.GetInt(binding.Key, 0));
+		RestoreAchievementColors();
+		ApplyOptions();
+		PlayerPrefs.Save();
+		preferencesDirty = false;
+	}
+
+	private void Update()
+	{
+		if (savedToggles == null) return;
+		RefreshPurchases();
+		ApplyOptions();
+		if (CoinAmount != null) CoinAmount.text = PlayerPrefs.GetFloat("Coins", 0f).ToString();
+		if (Input.GetKeyDown(KeyCode.Escape) && SettingsSet && SecondP != null && SecondP.activeSelf && (MS == null || !MS.IsTypingSeed))
+		{
+			OnClickSound();
+			SetObject(SecondP, false); SetObject(TipMenu, false); SetObject(FirstP, true);
+			SetObject(CamHallway, true); SetObject(CamBackyard, false); SetObject(CamBasement, false);
+			SetObject(ArachnoTDis, false); SettingsSet = false;
+		}
+		if (AbleToTest && Input.GetKey(KeyCode.G) && Input.GetKeyDown(KeyCode.J) && Input.GetKey((KeyCode)0x122) && Input.GetKey((KeyCode)0x12f))
+		{
+			PlayerPrefs.SetFloat("Coins", PlayerPrefs.GetFloat("Coins", 0f) + 15f);
+			preferencesDirty = true;
+		}
+		if (preferencesDirty) { PlayerPrefs.Save(); preferencesDirty = false; }
+	}
+
+	// Added for the decompile: a "Nightmare Fog" toggle on the Visuals page, copied from the House Lights toggle and
+	// placed above the row of toggles. Saved as "NightmareFog"; Days turns on the game's unused red fog.
+	private Toggle NightmareFogToggle;
+	private Toggle CreateNightmareFogToggle()
+	{
+		if (Lights == null) return null;
+		var copy = UnityEngine.Object.Instantiate(Lights.gameObject, Lights.transform.parent);
+		copy.name = "Option_NightmareFog";
+		var source = (RectTransform)Lights.transform;
+		var rect = (RectTransform)copy.transform;
+		// Raise the FOV and Texture quality sliders to the Outlines row, and put Nightmare Fog in the space they
+		// leave, centred above the row of toggles.
+		float sliderRow = Outlines != null ? ((RectTransform)Outlines.transform).anchoredPosition.y : 242f;
+		foreach (var slider in new[] { FOV, Quality })
+		{
+			if (slider == null) continue;
+			var sliderRect = (RectTransform)slider.transform;
+			sliderRect.anchoredPosition = new Vector2(sliderRect.anchoredPosition.x, sliderRow);
+		}
+		rect.anchoredPosition = new Vector2(0f, source.anchoredPosition.y + 142f);
+		var label = copy.transform.Find("TextOption");
+		if (label != null && label.TryGetComponent(out TMP_Text labelText)) labelText.text = "Nightmare Fog";
+		var desc = copy.transform.Find("Desc");
+		if (desc != null)
+		{
+			if (desc.TryGetComponent(out TMP_Text descText)) descText.text = "Fills the whole house with red fog. Needs Nightmare textures.";
+			var hover = copy.AddComponent<HoverTextActivato>();
+			hover.T = desc.gameObject; hover.SecondP = SecondP;
+		}
+		var toggle = copy.GetComponent<Toggle>();
+		toggle.onValueChanged = new Toggle.ToggleEvent();
+		toggle.onValueChanged.AddListener(_ => OnClickSound());
+		return toggle;
+	}
+
+	// Added for the decompile: a "Dark option" toggle placed next to Smooth movement. When on, the darkness of the
+	// game's Dark/Darker mode is halved (fog end distance doubled) because the default is too dark on some screens.
+	private Toggle DarkOptionToggle;
+	private Toggle CreateDarkOptionToggle()
+	{
+		if (Smooth == null) return null;
+		var copy = UnityEngine.Object.Instantiate(Smooth.gameObject, Smooth.transform.parent);
+		copy.name = "Option_DarkOption";
+		var source = (RectTransform)Smooth.transform;
+		var rect = (RectTransform)copy.transform;
+		rect.anchoredPosition = new Vector2(source.anchoredPosition.x + 235f, source.anchoredPosition.y);
+		var label = copy.transform.Find("TextOption");
+		if (label != null && label.TryGetComponent(out TMP_Text labelText)) labelText.text = "Dark option";
+		var toggle = copy.GetComponent<Toggle>();
+		toggle.onValueChanged = new Toggle.ToggleEvent();
+		toggle.onValueChanged.AddListener(_ => OnClickSound());
+		return toggle;
+	}
+
+	private void ApplyOptions()
+	{
+		int difficulty = SliderInt(Difficulty, 0, 5);
+		bool forced = difficulty >= 3;
+		foreach (Toggle option in new[] { Granny, ExtraLocks, Dark })
+		{
+			if (option == null) continue;
+			option.interactable = !forced;
+			if (forced) option.SetIsOnWithoutNotify(true);
+		}
+		int version = SliderInt(VersionControl, 0, 8);
+		if (Extras != null) { Extras.interactable = version == 8; if (version != 8) Extras.SetIsOnWithoutNotify(false); }
+		// Nightmare Fog is greyed out (and off) unless Nightmare textures are on.
+		if (NightmareFogToggle != null) { NightmareFogToggle.interactable = IsOn(NM); if (!IsOn(NM)) NightmareFogToggle.SetIsOnWithoutNotify(false); }
+		foreach (var binding in savedToggles)
+			if (binding.Control != null) SaveInt(binding.Key, binding.Control.isOn ? 1 : 0);
+		foreach (var binding in savedSliders)
+			if (binding.Control != null) SaveInt(binding.Key, Mathf.RoundToInt(binding.Control.value));
+		SetText(Diff_Text, "Difficulty - " + new[] { "Easy", "Normal", "Hard", "Extreme", "Impossible", "Hollow" }[difficulty]);
+		GameObject[] boxes = { Box_Diff1, Box_Diff2, Box_Diff3, Box_Diff4, Box_Diff5, Box_Diff6 };
+		for (int i = 0; i < boxes.Length; i++) SetObject(boxes[i], i == difficulty);
+		SetObject(GrannyP, IsOn(Granny)); SetObject(ExtremeLock, IsOn(ExtraLocks));
+		RenderSettings.fog = IsOn(Dark);
+		int grandpa = SliderInt(Grandpa, 0, 2);
+		SetObject(GrandpaP, grandpa != 0); SetObject(Came, grandpa == 1); SetObject(Shooty, grandpa == 2);
+		SetText(Grandpa_Text, new[] { "Grandpa (off)", "Grandpa (on with cane)", "Grandpa (on with shotgun)" }[grandpa]);
+		int weapon = SliderInt(GrannyWP, 0, 2);
+		SetObject(Bats, weapon == 0); SetObject(Crossbow, weapon == 1); SetObject(Spray, weapon == 2);
+		SetText(GrannyWP_Text, "Granny's weapon (" + new[] { "Bat", "Crossbow", "Pepper spray" }[weapon] + ")");
+		int preset = SliderInt(PresetS, 0, 6);
+		SetText(Preset_Text, "Item Preset Chooser (" + (preset == 0 ? "in order" : preset == 1 ? "random" : (preset - 1).ToString()) + ")");
+		int fov = SliderInt(FOV, 0, 7);
+		SetText(FOV_Text, fov == 1 ? "Field of view (65f - Default)" : "Field of view (" + (60 + 5 * fov) + "f)");
+		SetText(Ver_Text, "Game Version (1." + version + ")");
+		int outline = SliderInt(Outlines, 0, 10);
+		SetText(Outine_Text, "Outlines (" + new[] { "off", "yellow", "orange", "red", "magenta", "purple", "blue", "cyan", "green", "lime", "black" }[outline] + ")");
+		if (OutlineImageUI != null && OutlineExampleCount != null && outline < OutlineExampleCount.Length) OutlineImageUI.sprite = OutlineExampleCount[outline];
+		SetText(Ghase_Text, "Chase Music (" + new[] { "default", "1.7.9.3", "Granny 2", "Granny 3" }[SliderInt(CustomChase, 0, 3)] + ")");
+		int quality = SliderInt(Quality, 0, 3);
+		SetText(Quality_Text, "Texture quality (" + new[] { "very low", "low", "medium", "high" }[quality] + ")");
+		if (appliedQuality != quality) { QualitySettings.SetQualityLevel(quality); appliedQuality = quality; }
+		QualitySettings.vSyncCount = IsOn(Vsync) ? 1 : 0;
+		int holiday = SliderInt(Holiday, 0, 7);
+		SetText(Holiday_Text, "H.D : " + new[] { "Off", "Halloween", "Christmas", "Valentines", "St. Patrick", "Easter", "Pride", "Summer" }[holiday]);
+		SetObject(HatGranny, holiday != 0); SetObject(HatGranpa, holiday != 0); SetObject(HatSlendrina, holiday != 0);
+		SetObject(SeedButton, IsOn(Flash)); SetObject(SliderPreset, !IsOn(Flash));
+		SetObject(SlendrinaMenu, IsOn(Slendrina)); SetObject(FlashLightObject, IsOn(FlashLight));
+		SetObject(LightBulbs, IsOn(Lights)); SetObject(MusicG, IsOn(Music));
+		SetObject(B1, !IsOn(NM)); SetObject(B2, IsOn(NM));
+		RenderSettings.skybox = IsOn(NM) ? NMSky : NormalSky;
+		if (BackyardBG != null)
+		{
+			var clip = IsOn(NM) ? BNM : BNormal;
+			if (BackyardBG.clip != clip) BackyardBG.clip = clip;
+		}
+		if (CA != null) CA.enabled.value = IsOn(ChaseEffect);
+		if (AO != null) AO.enabled.value = IsOn(AmbientOcclusion);
+		if (MB != null) MB.enabled.value = IsOn(MotionBlur);
+	}
+
+	private void RefreshPurchases()
+	{
+		bool impossible = PlayerPrefs.GetInt("IM_BOUGHT", 0) == 1;
+		bool hollow = impossible && PlayerPrefs.GetInt("HO_BOUGHT", 0) == 1;
+		if (Difficulty != null) Difficulty.maxValue = hollow ? 5 : impossible ? 4 : 3;
+		SetObject(PURCHASEDIM, impossible); SetObject(PURCHASEDHOL, hollow); SetObject(HolCoverButton, !impossible);
+		bool shotgun = PlayerPrefs.GetInt("SH_BOUGHT", 0) == 1;
+		if (Grandpa != null) Grandpa.maxValue = shotgun ? 2 : 1;
+		SetObject(PURCHASEDSH, shotgun);
+		ShowPurchase("NM_BOUGHT", NMBought, PURCHASEDNM);
+		ShowPurchase("GRANDPA_BOUGHT", GrandpaBought, PURCHASEDGR);
+		ShowPurchase("EXTRAS_BOUGHT", ExtrasBought, PURCHASEDEX);
+		ShowPurchase("CC_BOUGHT", CustomCBought, PURCHASEDCC);
+		ShowPurchase("CH_BOUGHT", CHBought, PURCHASEDCH);
+		ShowPurchase("TRAP_BOUGHT", TrapBought, PURCHASEDTRAP);
+		ShowPurchase("EXTRAPS_BOUGHT", ExtrapsBought, PURCHASEDEXTRAPS);
+		ShowPurchase("FLASH_BOUGHT", FlashBought, PURCHASEDFLASH);
+		ShowPurchase("VERC_BOUGHT", VerCBought, PURCHASEDVER);
+		SetObject(ShootyCoverButton, PlayerPrefs.GetInt("GRANDPA_BOUGHT", 0) != 1);
+		SetObject(textNoticeVERControl, PlayerPrefs.GetInt("VERC_BOUGHT", 0) == 1);
+		if (Slendrina != null && PlayerPrefs.GetInt("SlendrinaUnlock", 0) == 1) SetObject(Slendrina.gameObject, true);
+	}
+	private static void ShowPurchase(string key, GameObject option, GameObject purchased)
+	{
+		bool bought = PlayerPrefs.GetInt(key, 0) == 1;
+		SetObject(option, bought); SetObject(purchased, bought);
+	}
+	private void RestoreAchievementColors()
+	{
+		Achievement(EX_Door, "EX_Door"); Achievement(EX_Car, "EX_Car"); Achievement(EX_Pipe, "EX_Pipe");
+		Achievement(EX_Robo, "EX_Robo"); Achievement(EX_Both, "EX_Both"); Achievement(IM_Both, "IM_Both");
+		Achievement(NoSee, "Unseen"); Achievement(NoWP, "NoWP"); Achievement(NoDie, "NoDie");
+		Achievement(HARD_Both, "HARD_Both"); Achievement(HOL_Esc, "HOL_Esc");
+		Achievement(EASY_Escape, "EASY_Escape"); Achievement(EASY_Car, "EASY_Car");
+		Achievement(NOR_Escape, "NOR_Escape"); Achievement(NOR_Grandpa, "NOR_Grandpa"); Achievement(NOR_Both, "NOR_Both");
+		Achievement(TeddyCrib, "SlendrinaUnlock"); Achievement(HARD_Pipe, "HARD_Pipe"); Achievement(HARD_Car, "HARD_Car");
+		Achievement(NOR_Robo, "NOR_Robo"); Achievement(HARD_BothRobo, "HARD_BothRobo"); Achievement(HARD_NoDyingBoth, "HARD_NoDyingBoth");
+		Achievement(EX_RoboBoth, "EX_BothRobo"); Achievement(EX_AllRouteNo, "EX_AllRouteNo"); Achievement(EX_AllRouteYes, "EX_AllRouteYes");
+		Achievement(IM_Door, "IM_Door"); Achievement(IM_Car, "IM_Car"); Achievement(IM_Pipe, "IM_Pipe");
+		Achievement(IM_Robo, "IM_Robo"); Achievement(IM_NoSee, "IM_NoSee"); Achievement(IM_NoWP, "IM_NoWP");
+		Achievement(HOL_Robo, "HOL_Robo"); Achievement(HOL_Both, "HOL_Both"); Achievement(HOL_AllRoutesExtrasBoth, "HOL_AllRoutesExtrasBoth");
+		if (PlayerPrefs.GetInt("HOL_AllRoutesExtrasBoth", 0) == 1) SetObject(Trophy, true);
+	}
+	private static void Achievement(Image image, string key)
+	{
+		if (image != null && PlayerPrefs.GetInt(key, 0) == 1) image.color = Color.green;
+	}
+	private void SaveInt(string key, int value)
+	{
+		if (PlayerPrefs.GetInt(key, 0) == value) return;
+		PlayerPrefs.SetInt(key, value); preferencesDirty = true;
+	}
+	private static bool IsOn(Toggle toggle) { return toggle != null && toggle.isOn; }
+	private static int SliderInt(Slider slider, int min, int max) { return slider == null ? min : Mathf.Clamp(Mathf.RoundToInt(slider.value), min, max); }
+	private static void SetObject(GameObject item, bool active) { if (item != null && item.activeSelf != active) item.SetActive(active); }
+	private static void SetText(TMP_Text text, string value) { if (text != null && text.text != value) text.text = value; }
+	private void SetVolume(float volume) { AudioListener.volume = volume; PlayerPrefs.SetFloat(PlayerPrefsTest, volume); }
+	private void Buy(string key, float price)
+	{
+		float coins = PlayerPrefs.GetFloat("Coins", 0f);
+		if (coins >= price)
+		{
+			PlayerPrefs.SetFloat("Coins", coins - price); PlayerPrefs.SetInt(key, 1);
+			if (BuySound != null) BuySound.Play(); RefreshPurchases(); PlayerPrefs.Save();
+		}
+		else if (TextNotEnough != null)
+		{
+			var text = TextNotEnough.GetComponent<TextManager>();
+			if (text != null) text.Add(); SetObject(TextNotEnough, true);
+		}
+	}
+	public void AttemptBuy_NM() { Buy("NM_BOUGHT", 3f); }
+	public void AttemptBuy_GR() { Buy("GRANDPA_BOUGHT", 5f); }
+	public void AttemptBuy_SH() { Buy("SH_BOUGHT", 5f); }
+	public void AttemptBuy_IM() { Buy("IM_BOUGHT", 10f); }
+	public void AttemptBuy_EX() { Buy("EXTRAS_BOUGHT", 5f); }
+	public void AttemptBuy_CC() { Buy("CC_BOUGHT", 4f); }
+	public void AttemptBuy_CH() { Buy("CH_BOUGHT", 3f); }
+	public void AttemptBuy_TRAP() { Buy("TRAP_BOUGHT", 3f); }
+	public void AttemptBuy_EXTRAPS() { Buy("EXTRAPS_BOUGHT", 7f); }
+	public void AttemptBuy_ROBO() { Buy("ROBO_BOUGHT", 6f); }
+	public void AttemptBuy_FLASH() { Buy("FLASH_BOUGHT", 15f); }
+	public void AttemptBuy_VERC() { Buy("VERC_BOUGHT", 8f); }
+	public void AttemptBuy_HO() { Buy("HO_BOUGHT", 20f); }
+	public void OnClickSound() { if (Sounds != null && SwitchToggle != null) Sounds.PlayOneShot(SwitchToggle); }
+	public void OnClickPlay() { SettingsSet = true; }
+	public void PlayLoad()
+	{
+		if (loading) return;
+		loading = true; SettingsSet = false; Cursor.visible = false;
+		ApplyOptions(); PlayerPrefs.Save(); StartCoroutine(Timerloading());
+	}
+	private IEnumerator Timerloading() { yield return new WaitForSeconds(3.5f); SceneManager.LoadScene("Scene"); }
+	// Original: the Quit button calls this, and it calls Application.Quit (the port had dropped the quit).
+	public void OnApplicationQuit()
+	{
+		PlayerPrefs.Save();
+#if UNITY_EDITOR
+		UnityEditor.EditorApplication.isPlaying = false;
+#endif
+		Application.Quit();
+	}
+	public void LoadGame()
+	{
+		if (GINPUT != null && (!GINPUT.gameObject.activeSelf || !GINPUT.enabled)) Application.Quit();
+	}
+	public void UnlockTrophy(int t) { GameJolt.API.Trophies.Unlock(t); }
+}
+
+===== Assets/Scripts/Assembly-CSharp/MainMenu.cs (183 lignes) =====
+using System.Collections;
+using TMPro;
+using UnityEngine;
+using UnityEngine.Rendering.PostProcessing;
+using UnityEngine.UI;
+
+public partial class MainMenu : MonoBehaviour
+{
+	public Toggle ExtraLocks;
+	public Toggle Vsync;
+	public Toggle NM;
+	public Toggle Music;
+	public Toggle Dark;
+	public Toggle Granny;
+	public Toggle Spider;
+	public Toggle Extras;
+	public Toggle ImageEff;
+	public Toggle Trap;
+	public Toggle ExTraps;
+	public Toggle Flash;
+	public Toggle Robot;
+	public Toggle SP;
+	public Toggle Smooth;
+	public Toggle Lights;
+	public Toggle Slendrina;
+	public Toggle Limping;
+	public Toggle FlashLight;
+	public Toggle Glitches;
+	public Toggle MotionBlur;
+	public Toggle DepthOfField;
+	public Toggle ChaseEffect;
+	public Toggle AmbientOcclusion;
+	public Toggle Bloom;
+	public Toggle Occlus;
+	public Slider GrannyWP;
+	public Slider VersionControl;
+	public Slider Grandpa;
+	public Slider Quality;
+	public Slider Difficulty;
+	public Slider CustomChase;
+	public Slider Volume;
+	public Slider FOV;
+	public Slider PresetS;
+	public Slider Outlines;
+	public Slider Holiday;
+	public TMP_Text GrannyWP_Text;
+	public TMP_Text Ver_Text;
+	public TMP_Text Outine_Text;
+	public TMP_Text Grandpa_Text;
+	public TMP_Text Ghase_Text;
+	public TMP_Text Diff_Text;
+	public TMP_Text Quality_Text;
+	public TMP_Text Preset_Text;
+	public TMP_Text FOV_Text;
+	public TMP_Text Holiday_Text;
+	public GameObject MusicG;
+	public AudioSource Sounds;
+	public AudioClip SwitchToggle;
+	public GameObject CamHallway;
+	public GameObject CamBasement;
+	public GameObject CamBackyard;
+	public GameObject FirstP;
+	public GameObject SecondP;
+	public GameObject TipMenu;
+	public bool SettingsSet;
+	public PostProcessProfile Profile;
+	public AmbientOcclusion AO;
+	public MotionBlur MB;
+	public ChromaticAberration CA;
+	public Vignette V;
+	public DepthOfField DOF;
+	public Grain G;
+	public Bloom B;
+	public GameObject ExtremeLock;
+	public GameObject Box_Diff1;
+	public GameObject Box_Diff2;
+	public GameObject Box_Diff3;
+	public GameObject Box_Diff4;
+	public GameObject Box_Diff5;
+	public GameObject Box_Diff6;
+	public GameObject GrannyP;
+	public GameObject GrandpaP;
+	public GameObject Came;
+	public GameObject Shooty;
+	public GameObject Bats;
+	public GameObject Crossbow;
+	public GameObject Spray;
+	public GameObject B1;
+	public GameObject B2;
+	public Transform PosGrannySpawn;
+	public GameObject SlendrinaMenu;
+	public Transform[] SlendrinaTeleportPos;
+	public float TimerSlendrina;
+	public float TimerSlendrinaMax;
+	public GameObject HatGranny;
+	public GameObject HatGranpa;
+	public GameObject HatSlendrina;
+	public GameObject NMBought;
+	public GameObject GrandpaBought;
+	public GameObject ExtrasBought;
+	public GameObject CustomCBought;
+	public GameObject CHBought;
+	public GameObject TrapBought;
+	public GameObject VerCBought;
+	public GameObject FlashBought;
+	public GameObject ExtrapsBought;
+	public GameObject PURCHASEDNM;
+	public GameObject PURCHASEDCC;
+	public GameObject PURCHASEDGR;
+	public GameObject PURCHASEDSH;
+	public GameObject PURCHASEDEX;
+	public GameObject PURCHASEDIM;
+	public GameObject PURCHASEDCH;
+	public GameObject PURCHASEDTRAP;
+	public GameObject PURCHASEDEXTRAPS;
+	public GameObject PURCHASEDVER;
+	public GameObject PURCHASEDFLASH;
+	public GameObject PURCHASEDHOL;
+	public GameObject HolCoverButton;
+	public GameObject ShootyCoverButton;
+	public Material NormalSky;
+	public Material NMSky;
+	public AudioSource BuySound;
+	public AudioSource BackyardBG;
+	public AudioClip BNormal;
+	public AudioClip BNM;
+	public TMP_Text CoinAmount;
+	public GameObject TextNotEnough;
+	public GameObject Cam;
+	public string PlayerPrefsTest;
+	public Image BlackFade;
+	public Image EX_Door;
+	public Image EX_Car;
+	public Image EX_Pipe;
+	public Image EX_Robo;
+	public Image EX_Both;
+	public Image IM_Both;
+	public Image NoSee;
+	public Image NoWP;
+	public Image NoDie;
+	public Image HARD_Both;
+	public Image HOL_Esc;
+	public Image EASY_Escape;
+	public Image EASY_Car;
+	public Image NOR_Escape;
+	public Image NOR_Grandpa;
+	public Image NOR_Both;
+	public Image TeddyCrib;
+	public Image HARD_Pipe;
+	public Image HARD_Car;
+	public Image NOR_Robo;
+	public Image HARD_BothRobo;
+	public Image HARD_NoDyingBoth;
+	public Image EX_RoboBoth;
+	public Image EX_AllRouteNo;
+	public Image EX_AllRouteYes;
+	public Image IM_Door;
+	public Image IM_Car;
+	public Image IM_Pipe;
+	public Image IM_Robo;
+	public Image IM_NoSee;
+	public Image IM_NoWP;
+	public Image HOL_Robo;
+	public Image HOL_Both;
+	public Image HOL_AllRoutesExtrasBoth;
+	public GameObject ArachnoTDis;
+	public GameInputManager GINPUT;
+	public GameObject FlashO;
+	public GameObject LightBulbs;
+	public Sprite[] OutlineExampleCount;
+	public Image OutlineImageUI;
+	public GameObject[] AllOptions;
+	public GameObject TextDidntUnlockAnything;
+	public bool AbleToTest;
+	public GameObject Trophy;
+	public AudioSource MusicMenu;
+	public AudioSource BGSound;
+	public GameObject SliderPreset;
+	public GameObject SeedButton;
+	public Menu_Seed MS;
+	public GameObject FlashLightObject;
+	public GameObject textNoticeVERControl;
+}
+
+===== Assets/Scripts/Assembly-CSharp/MenuToyCapsule_RainbowColorManage.Ported.cs (18 lignes) =====
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using TMPro;
+using UnityEngine;
+using UnityEngine.AI;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+// Ported from Annotated-Pseudocode/MenuToyCapsule_RainbowColorManage.c (Granny Legacy, IL2CPP x64).
+public partial class MenuToyCapsule_RainbowColorManage
+{
+	private void Update()
+	{
+		Texture texture = Renderer.material.mainTexture;
+		RainbowGlow.SetActive(texture != null && texture.name.StartsWith(SpecificName));
+	}
+}
+
+===== Assets/Scripts/Assembly-CSharp/MenuToyCapsule_RainbowColorManage.cs (8 lignes) =====
+using UnityEngine;
+
+public partial class MenuToyCapsule_RainbowColorManage : MonoBehaviour
+{
+	public GameObject RainbowGlow;
+	public Renderer Renderer;
+	public string SpecificName;
+}
+
+===== Assets/Scripts/Assembly-CSharp/Menu_Seed.Ported.cs (46 lignes) =====
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using TMPro;
+using UnityEngine;
+using UnityEngine.AI;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+// Ported from Annotated-Pseudocode/Menu_Seed.c (Granny Legacy, IL2CPP x64).
+public partial class Menu_Seed
+{
+	public Menu_Seed() { SeedPrefKey = "GameSeed"; }
+	private void Start()
+	{
+		if (string.IsNullOrEmpty(SeedPrefKey)) SeedPrefKey = "GameSeed";
+		if (SeedInput != null)
+		{
+			SeedInput.contentType = TMP_InputField.ContentType.IntegerNumber;
+			SeedInput.characterLimit = 9;
+			SeedInput.text = PlayerPrefs.GetInt(SeedPrefKey, 0).ToString();
+			SeedInput.interactable = false;
+		}
+		if (RandomToggle != null) RandomToggle.SetIsOnWithoutNotify(PlayerPrefs.GetInt("RandomSeed", 0) == 1);
+	}
+	private void Update()
+	{
+		int random = RandomToggle != null && RandomToggle.isOn ? 1 : 0;
+		if (PlayerPrefs.GetInt("RandomSeed", 0) != random) { PlayerPrefs.SetInt("RandomSeed", random); PlayerPrefs.Save(); }
+		if (IsTypingSeed && (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.Escape))) ExitTypingModeAndSave();
+		if (SavingOrNo != null) SavingOrNo.SetActive(IsTypingSeed);
+	}
+	public void BeginTypingSeed()
+	{
+		if (RandomToggle != null && RandomToggle.isOn) return;
+		IsTypingSeed = true; Cursor.visible = false;
+		if (SeedInput != null) { SeedInput.interactable = true; SeedInput.ActivateInputField(); SeedInput.Select(); }
+	}
+	public void ExitTypingModeAndSave()
+	{
+		IsTypingSeed = false; Cursor.visible = true; Cursor.lockState = CursorLockMode.Confined;
+		int seed = 0;
+		if (SeedInput != null) { int.TryParse((SeedInput.text ?? "").Trim(), out seed); SeedInput.interactable = false; }
+		PlayerPrefs.SetInt(SeedPrefKey, seed); PlayerPrefs.Save();
+	}
+}
+
+===== Assets/Scripts/Assembly-CSharp/Menu_Seed.cs (12 lignes) =====
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+public partial class Menu_Seed : MonoBehaviour
+{
+	public bool IsTypingSeed;
+	public TMP_InputField SeedInput;
+	public Toggle RandomToggle;
+	public string SeedPrefKey;
+	public GameObject SavingOrNo;
+}
+
+===== Assets/Scripts/Assembly-CSharp/Paused.Ported.cs (72 lignes) =====
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using TMPro;
+using UnityEngine;
+using UnityEngine.AI;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+// Ported from Annotated-Pseudocode/Paused.c (Granny Legacy, IL2CPP x64).
+public partial class Paused
+{
+	private void Start()
+	{
+		IsPaused = false;
+		if (string.IsNullOrEmpty(PlayerPrefsTest)) PlayerPrefsTest = "Volume";
+		float volume = PlayerPrefs.GetFloat(PlayerPrefsTest, 1f);
+		if (Volume != null) { Volume.SetValueWithoutNotify(volume); Volume.onValueChanged.AddListener(SetVolume); }
+		SetVolume(volume); SetPanel(pauseMenu, false);
+		if (SensSlider != null) SensSlider.SetValueWithoutNotify(PlayerPrefs.GetFloat("sensitivity", 2f));
+	}
+	private void SetVolume(float volume) { AudioListener.volume = volume; PlayerPrefs.SetFloat(PlayerPrefsTest, volume); }
+	private void Update()
+	{
+		if (Input.GetKeyDown(KeyCode.Escape) || TouchInput.PauseDown("pause"))
+		{
+			if (IsPaused) { if (!Visible(KeyBindMenu) && !Visible(EscMenu) && !Visible(ResMenu)) ResumeGame(); }
+			else if (!Visible(EscMenu) && !Visible(ResMenu)) PauseGame();
+		}
+		if (AudiosAffected != null) foreach (var audio in AudiosAffected) if (audio != null) { if (IsPaused) audio.Pause(); else audio.UnPause(); }
+		if (Input.GetKeyDown(KeyCode.V) && IsPaused && !Visible(KeyBindMenu) && !Visible(EscMenu) && !Visible(ResMenu)) SetPanel(MenuData, !Visible(MenuData));
+		if (Visible(MenuData)) RefreshRunData();
+	}
+	private void RefreshRunData()
+	{
+		SetLabel(Data_Diff, "Difficulty : " + new[] { "Easy", "Normal", "Hard", "Extreme", "Impossible", "Hollow" }[Mathf.Clamp(PlayerPrefs.GetInt("Diff", 1), 0, 5)]);
+		SetLabel(Data_Granny, PlayerPrefs.GetInt("Granny", 1) == 0 ? "Granny : Off" : "Granny : " + new[] { "On", "Crossbow", "Spray" }[Mathf.Clamp(PlayerPrefs.GetInt("GrannyWP", 0), 0, 2)]);
+		SetLabel(Data_Grandpa, new[] { "Grandpa : Off", "Grandpa : On (Cane)", "Grandpa : On (Shotgun)" }[Mathf.Clamp(PlayerPrefs.GetInt("Grandpa", 0), 0, 2)]);
+		SetLabel(Data_Extras, "Extras : " + PrefOn("Extras")); SetLabel(Data_ExtraTraps, "Extra Traps : " + PrefOn("MoreTraps"));
+		SetLabel(Data_S, "Slendrina : " + PrefOn("SlendrinaEnemy")); SetLabel(Data_G, "Glitches : " + PrefOn("GlitchesAndShit"));
+		if (PlayerPrefs.GetInt("FlashL", 0) == 1)
+		{
+			GameObject[] versionSeeds = { SeedSys10, SeedSys11, SeedSys12, SeedSys13, SeedSys14, SeedSys15, SeedSys16, SeedSys17, SeedSysMain };
+			int version = Mathf.Clamp(PlayerPrefs.GetInt("CURVERSION", 8), 0, 8);
+			GameObject system = version == 8 && PlayerPrefs.GetInt("Extras", 0) == 1 ? SeedSysExtra : versionSeeds[version];
+			var seed = system != null ? system.GetComponent<SeedManager>() : null;
+			if (seed != null) SetLabel(Data_Preset, "Seed : " + seed.Seed);
+		}
+		else if (OM != null)
+			SetLabel(Data_Preset, "Preset : " + new[] { "One", "Two", "Three", "Four", "Five" }[Mathf.Clamp(Mathf.RoundToInt(OM.PresetChoosenCurrent), 0, 4)]);
+	}
+	public void PauseGame()
+	{
+		SetPanel(pauseMenu, true); Cursor.visible = true; Cursor.lockState = CursorLockMode.Confined;
+		Time.timeScale = 0f; IsPaused = true; if (ClickSound != null) ClickSound.volume = 1f;
+	}
+	public void ResumeGame()
+	{
+		SetPanel(pauseMenu, false); Cursor.visible = false; Time.timeScale = 1f; IsPaused = false;
+	}
+	public void GoToMainMenu()
+	{
+		Time.timeScale = 1f; Cursor.visible = true; Cursor.lockState = CursorLockMode.Confined; IsPaused = false;
+		PlayerPrefs.Save(); SceneManager.LoadScene("Menu");
+	}
+	public void RestartP() { Time.timeScale = 1f; Cursor.visible = false; IsPaused = false; PlayerPrefs.Save(); SceneManager.LoadScene("Scene"); }
+	public void SensitivitySlider() { if (SensSlider != null) { PlayerPrefs.SetFloat("sensitivity", SensSlider.value); PlayerPrefs.Save(); } }
+	private static bool Visible(GameObject item) { return item != null && item.activeSelf; }
+	private static void SetPanel(GameObject item, bool active) { if (item != null && item.activeSelf != active) item.SetActive(active); }
+	private static string PrefOn(string key) { return PlayerPrefs.GetInt(key, 0) == 0 ? "Off" : "On"; }
+	private static void SetLabel(TMP_Text label, string value) { if (label != null && label.text != value) label.text = value; }
+}
+
+===== Assets/Scripts/Assembly-CSharp/Paused.cs (39 lignes) =====
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+public partial class Paused : MonoBehaviour
+{
+	public GameObject pauseMenu;
+	public Slider SensSlider;
+	public static bool IsPaused;
+	public Slider Volume;
+	public string PlayerPrefsTest;
+	public PlayerStatus PlayerStatus;
+	public AudioSource ClickSound;
+	public PlayerStatus PS;
+	public AudioSource[] AudiosAffected;
+	public GameObject KeyBindMenu;
+	public GameObject ResMenu;
+	public GameObject EscMenu;
+	public GameObject MenuData;
+	public ObjectsManager OM;
+	public TMP_Text Data_Diff;
+	public TMP_Text Data_Granny;
+	public TMP_Text Data_Grandpa;
+	public TMP_Text Data_Extras;
+	public TMP_Text Data_ExtraTraps;
+	public TMP_Text Data_Preset;
+	public TMP_Text Data_S;
+	public TMP_Text Data_G;
+	public GameObject SeedSysMain;
+	public GameObject SeedSysExtra;
+	public GameObject SeedSys17;
+	public GameObject SeedSys16;
+	public GameObject SeedSys15;
+	public GameObject SeedSys14;
+	public GameObject SeedSys13;
+	public GameObject SeedSys12;
+	public GameObject SeedSys11;
+	public GameObject SeedSys10;
+}
+
+===== Assets/Scripts/Assembly-CSharp/SeedManager.Ported.cs (614 lignes) =====
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using TMPro;
+using UnityEngine;
+using UnityEngine.AI;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+// Ported from Annotated-Pseudocode/SeedManager.c (Granny Legacy, IL2CPP x64).
+public partial class SeedManager
+{
+	public SeedManager() { Seed = 12345; RandomizeSeed = true; activatePlacedItems = true; fillAllFreeSpawns = true; EscapeItemPuzzleChance = 0.7f; }
+	private void Awake()
+	{
+	    BuildLookup();
+	}
+
+	private void Start()
+	{
+	    GeneratePlacement();
+	}
+
+	public void BuildLookup()
+	{
+	    itemsByName = new Dictionary<string, GameObject>(StringComparer.OrdinalIgnoreCase);
+	    if (allItems == null) return;
+	    foreach (var item in allItems)
+	    {
+	        if (!item) continue;
+	        var data = item.GetComponent<ItemSeedData>();
+	        if (!data || string.IsNullOrEmpty(data.itemName)) continue;
+	        if (!itemsByName.ContainsKey(data.itemName))
+	            itemsByName[data.itemName] = item;
+	    }
+	}
+
+	private void SaveOriginalStates()
+	{
+	    if (originalStates == null)
+	        originalStates = new Dictionary<GameObject, OriginalState>();
+	    else
+	        originalStates.Clear();
+
+	    if (allItems == null) return;
+	    foreach (var item in allItems)
+	    {
+	        if (!item) continue;
+	        var rb = item.GetComponent<Rigidbody>();
+	        var state = new OriginalState
+	        {
+	            pos = item.transform.position,
+	            rot = item.transform.rotation,
+	            active = item.activeSelf,
+	            kinematic = !rb || rb.isKinematic
+	        };
+	        originalStates[item] = state;
+	    }
+	}
+
+	public void RestoreOriginalStates()
+	{
+	    if (originalStates == null) return;
+	    foreach (var kvp in originalStates)
+	    {
+	        var item = kvp.Key;
+	        var state = kvp.Value;
+	        if (!item) continue;
+	        item.transform.position = state.pos;
+	        item.transform.rotation = state.rot;
+	        item.SetActive(state.active);
+	        var rb = item.GetComponent<Rigidbody>();
+	        if (rb) rb.isKinematic = state.kinematic;
+	    }
+	}
+
+	public void PlaceItemAtTransform(GameObject item, Transform t, bool isFreeSpawn)
+	{
+	    if (!item || !t) return;
+	    if (activatePlacedItems) item.SetActive(true);
+	    item.transform.position = t.position;
+	    item.transform.rotation = t.rotation;
+	    var rb = item.GetComponent<Rigidbody>();
+	    if (rb)
+	    {
+	        rb.linearVelocity = Vector3.zero;
+	        rb.angularVelocity = Vector3.zero;
+	        rb.isKinematic = !isFreeSpawn || !Rigid;
+	    }
+	}
+
+	public bool IsItemAllowedForPuzzle(GameObject item, PuzzleDef puzzle)
+	{
+	    if (!item) return false;
+	    var d = item.GetComponent<ItemSeedData>();
+	    if (!d || puzzle == null) return false;
+	    if (puzzle.allowedItemNames != null && puzzle.allowedItemNames.Count > 0)
+	    {
+	        return puzzle.allowedItemNames.Any(x => string.Equals(x.Trim(), d.itemName.Trim(), StringComparison.OrdinalIgnoreCase));
+	    }
+	    if (puzzle.excludeItemNames != null && puzzle.excludeItemNames.Count > 0)
+	    {
+	        return !puzzle.excludeItemNames.Any(x => string.Equals(x.Trim(), d.itemName.Trim(), StringComparison.OrdinalIgnoreCase));
+	    }
+	    return true;
+	}
+
+	private bool IsSafeContainerPlacement(GameObject containerItem, PuzzleDef candidatePuzzle)
+	{
+	    if (!containerItem || candidatePuzzle == null) return true;
+	    var d = containerItem.GetComponent<ItemSeedData>();
+	    if (!d || d.containedItems == null || d.containedItems.Count == 0) return true;
+	    if (puzzleDefs == null) return true;
+
+	    foreach (var contained in d.containedItems)
+	    {
+	        foreach (var p in puzzleDefs)
+	        {
+	            if (p != null && p.requiredItemNames != null && p.requiredItemNames.Contains(contained))
+	            {
+	                if (p.spawnPoint == candidatePuzzle.spawnPoint)
+	                    return false;
+	            }
+	        }
+	    }
+	    return true;
+	}
+
+	public void PlaceItemInSpecificFreeArea(GameObject item, SpawnArea area)
+	{
+	    if (area == null || area.freeSpots == null) return;
+	    var available = area.freeSpots.Where(t => t != null && (area.usedSpots == null || !area.usedSpots.Contains(t))).ToList();
+	    if (available.Count == 0) return;
+	    var spot = available[rnd.Next(available.Count)];
+	    PlaceItemAtTransform(item, spot, true);
+	    area.currentItems++;
+	    if (area.usedSpots == null) area.usedSpots = new List<Transform>();
+	    area.usedSpots.Add(spot);
+	}
+
+	public void PlaceItemInFreeArea(GameObject item)
+	{
+	    if (!item) return;
+	    var d = item.GetComponent<ItemSeedData>();
+	    if (!d) return;
+
+	    var candidates = spawnAreas
+	        .Where(area => area != null && area.currentItems < area.maxItems && area.freeSpots != null && area.freeSpots.Length > 0 &&
+	                       (area.allowedItemNames == null || area.allowedItemNames.Count == 0 || area.allowedItemNames.Contains(d.itemName)))
+	        .ToList();
+	    Shuffle(candidates);
+
+	    foreach (var area in candidates)
+	    {
+	        var available = area.freeSpots.Where(t => t != null && (area.usedSpots == null || !area.usedSpots.Contains(t))).ToList();
+	        if (available.Count > 0)
+	        {
+	            var spot = available[rnd.Next(available.Count)];
+	            PlaceItemAtTransform(item, spot, true);
+	            area.currentItems++;
+	            if (area.usedSpots == null) area.usedSpots = new List<Transform>();
+	            area.usedSpots.Add(spot);
+	            return;
+	        }
+	    }
+
+	    if (spawnAreas != null)
+	    {
+	        for (int i = 0; i < spawnAreas.Length; i++)
+	        {
+	            var area = spawnAreas[i];
+	            if (area != null && (area.allowedItemNames == null || area.allowedItemNames.Count == 0) && area.currentItems < area.maxItems && area.freeSpots != null)
+	            {
+	                var available = area.freeSpots.Where(t => t != null && (area.usedSpots == null || !area.usedSpots.Contains(t))).ToList();
+	                if (available.Count > 0)
+	                {
+	                    var spot = available[rnd.Next(available.Count)];
+	                    PlaceItemAtTransform(item, spot, true);
+	                    area.currentItems++;
+	                    if (area.usedSpots == null) area.usedSpots = new List<Transform>();
+	                    area.usedSpots.Add(spot);
+	                    return;
+	                }
+	            }
+	        }
+	    }
+	}
+
+	public void Shuffle<T>(List<T> list)
+	{
+	    if (list == null) return;
+	    for (int i = list.Count - 1; i > 0; i--)
+	    {
+	        int j = rnd.Next(i + 1);
+	        T val = list[j];
+	        list[j] = list[i];
+	        list[i] = val;
+	    }
+	}
+
+	public PuzzleDef GetEffectivePuzzleOfItem(string itemName, HashSet<string> visited = null)
+	{
+	    if (string.IsNullOrEmpty(itemName)) return null;
+	    if (visited == null) visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+	    if (visited.Contains(itemName)) return null;
+	    visited.Add(itemName);
+
+	    if (itemsByName == null || !itemsByName.TryGetValue(itemName, out var item) || !item) return null;
+
+	    if (puzzleDefs != null)
+	    {
+	        foreach (var p in puzzleDefs)
+	        {
+	            if (p != null && p.spawnPoint != null)
+	            {
+	                if (Vector3.Distance(item.transform.position, p.spawnPoint.position) < 0.01f)
+	                    return p;
+	            }
+	        }
+	    }
+
+	    if (allItems != null)
+	    {
+	        foreach (var container in allItems)
+	        {
+	            if (!container) continue;
+	            var data = container.GetComponent<ItemSeedData>();
+	            if (data != null && data.containedItems != null && data.containedItems.Any(x => string.Equals(x.Trim(), itemName.Trim(), StringComparison.OrdinalIgnoreCase)))
+	            {
+	                return GetEffectivePuzzleOfItem(data.itemName, visited);   // first container holding it decides, as in the original
+	            }
+	        }
+	    }
+	    return null;
+	}
+
+	public bool DetectCircularDependencies()
+	{
+	    var adj = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+	    if (itemsByName != null)
+	    {
+	        foreach (var kvp in itemsByName)
+	        {
+	            var list = new List<string>();
+	            adj[kvp.Key] = list;
+	            var eff = GetEffectivePuzzleOfItem(kvp.Key);
+	            if (eff != null && eff.requiredItemNames != null)
+	            {
+	                foreach (var req in eff.requiredItemNames)
+	                {
+	                    if (!string.IsNullOrEmpty(req))
+	                        list.Add(req);
+	                }
+	            }
+	        }
+	    }
+
+	    var states = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+	    foreach (var key in adj.Keys)
+	        states[key] = 0;
+
+	    var stack = new Stack<string>();
+	    bool hasCycle = false;
+
+	    bool Dfs(string node)
+	    {
+	        states[node] = 1;
+	        stack.Push(node);
+
+	        if (adj.TryGetValue(node, out var neighbors) && neighbors != null)
+	        {
+	            foreach (var n in neighbors)
+	            {
+	                if (!states.TryGetValue(n, out int s)) continue;
+	                if (s == 0)
+	                {
+	                    if (Dfs(n)) return true;
+	                }
+	                else if (s == 1)
+	                {
+	                    return true;
+	                }
+	            }
+	        }
+
+	        stack.Pop();
+	        states[node] = 2;
+	        return false;
+	    }
+
+	    foreach (var key in adj.Keys)
+	    {
+	        if (states[key] == 0)
+	        {
+	            if (Dfs(key))
+	            {
+	                hasCycle = true;
+	                break;
+	            }
+	        }
+	    }
+
+	    return hasCycle;
+	}
+
+	public bool ValidatePuzzleDependencies()
+	{
+	    var itemPuzzles = new Dictionary<string, PuzzleDef>(StringComparer.OrdinalIgnoreCase);
+	    if (itemsByName != null)
+	    {
+	        foreach (var kvp in itemsByName)
+	        {
+	            itemPuzzles[kvp.Key] = GetEffectivePuzzleOfItem(kvp.Key);
+	        }
+	    }
+
+	    var puzzleItems = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
+	    if (puzzleDefs != null)
+	    {
+	        foreach (var p in puzzleDefs)
+	        {
+	            if (p != null && !string.IsNullOrEmpty(p.puzzleName))
+	                puzzleItems[p.puzzleName] = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+	        }
+	    }
+
+	    var initialFree = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+	    if (itemsByName != null)
+	    {
+	        foreach (var itemName in itemsByName.Keys)
+	        {
+	            if (itemPuzzles.TryGetValue(itemName, out var p) && p != null && !string.IsNullOrEmpty(p.puzzleName))
+	            {
+	                if (!puzzleItems.TryGetValue(p.puzzleName, out var set))
+	                {
+	                    set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+	                    puzzleItems[p.puzzleName] = set;
+	                }
+	                set.Add(itemName);
+	            }
+	            else
+	            {
+	                initialFree.Add(itemName);
+	            }
+	        }
+	    }
+
+	    var allRequired = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+	    if (puzzleDefs != null)
+	    {
+	        foreach (var p in puzzleDefs)
+	        {
+	            if (p != null && p.requiredItemNames != null)
+	            {
+	                foreach (var req in p.requiredItemNames)
+	                {
+	                    if (!string.IsNullOrEmpty(req)) allRequired.Add(req);
+	                }
+	            }
+	        }
+	    }
+	    if (requiredEscapeItemNames != null)
+	    {
+	        foreach (var req in requiredEscapeItemNames)
+	        {
+	            if (!string.IsNullOrEmpty(req)) allRequired.Add(req);
+	        }
+	    }
+
+	    var accessible = new HashSet<string>(initialFree, StringComparer.OrdinalIgnoreCase);
+	    var solved = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+	    bool changed = true;
+	    while (changed)
+	    {
+	        changed = false;
+	        if (puzzleDefs != null)
+	        {
+	            foreach (var p in puzzleDefs)
+	            {
+	                if (p == null || string.IsNullOrEmpty(p.puzzleName) || solved.Contains(p.puzzleName)) continue;
+	                bool canSolve = true;
+	                if (p.requiredItemNames != null && p.requiredItemNames.Count > 0)
+	                {
+	                    foreach (var req in p.requiredItemNames)
+	                    {
+	                        if (!string.IsNullOrEmpty(req) && !accessible.Contains(req))
+	                        {
+	                            canSolve = false;
+	                            break;
+	                        }
+	                    }
+	                }
+	                if (canSolve)
+	                {
+	                    solved.Add(p.puzzleName);
+	                    if (puzzleItems.TryGetValue(p.puzzleName, out var items))
+	                    {
+	                        foreach (var it in items) accessible.Add(it);
+	                    }
+	                    changed = true;
+	                }
+	            }
+	        }
+	    }
+
+	    foreach (var req in allRequired)
+	    {
+	        if (!accessible.Contains(req) && GetEffectivePuzzleOfItem(req) != null)
+	            return false;
+	    }
+	    return true;
+	}
+
+	public void GeneratePlacement()
+	{
+	    SaveOriginalStates();
+	    int attempts = 0;
+	    bool success = false;
+
+	    if (PlayerPrefs.GetInt("RandomSeed") == 1 && RandomizeSeed)
+	        Seed = UnityEngine.Random.Range(0, 999999999);
+	    else
+	        Seed = PlayerPrefs.GetInt("GameSeed");
+
+	    while (attempts < 50 && !success)
+	    {
+	        attempts++;
+	        rnd = new System.Random(Seed + attempts);
+	        RestoreOriginalStates();
+
+	        if (usedItemNames == null) usedItemNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+	        else usedItemNames.Clear();
+
+	        if (usedPuzzleSpawns == null) usedPuzzleSpawns = new HashSet<Transform>();
+	        else usedPuzzleSpawns.Clear();
+
+	        if (puzzleHasItem == null) puzzleHasItem = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+	        else puzzleHasItem.Clear();
+
+	        if (puzzleDefs != null)
+	        {
+	            foreach (var p in puzzleDefs)
+	            {
+	                if (p != null && !string.IsNullOrEmpty(p.puzzleName))
+	                    puzzleHasItem[p.puzzleName] = false;
+	            }
+	        }
+
+	        if (spawnAreas != null)
+	        {
+	            foreach (var area in spawnAreas)
+	            {
+	                if (area != null)
+	                {
+	                    area.currentItems = 0;
+	                    if (area.usedSpots != null) area.usedSpots.Clear();
+	                    else area.usedSpots = new List<Transform>();
+	                }
+	            }
+	        }
+
+	        BuildLookup();
+
+	        var validItems = (allItems != null)
+	            ? allItems.Where(x => x != null && x.GetComponent<ItemSeedData>() != null).ToList()
+	            : new List<GameObject>();
+	        var sortedPuzzles = (puzzleDefs != null)
+	            ? puzzleDefs.Where(p => p != null && p.spawnPoint != null).OrderBy(p => p.Priority).ToList()
+	            : new List<PuzzleDef>();
+
+	        var candidatesByPuzzle = new Dictionary<PuzzleDef, List<GameObject>>();
+	        foreach (var p in sortedPuzzles)
+	        {
+	            var cands = validItems.Where(x => !usedItemNames.Contains(x.GetComponent<ItemSeedData>().itemName))
+	                                  .Where(x => IsItemAllowedForPuzzle(x, p))
+	                                  .Where(x => x.GetComponent<ItemSeedData>().category != 4)
+	                                  .Where(x => IsSafeContainerPlacement(x, p))
+	                                  .ToList();
+	            candidatesByPuzzle[p] = cands;
+	        }
+
+	        var assignedByPuzzle = new Dictionary<PuzzleDef, GameObject>();
+	        foreach (var p in sortedPuzzles)
+	        {
+	            assignedByPuzzle[p] = null;
+	            if (candidatesByPuzzle.TryGetValue(p, out var cands) && cands.Count > 0)
+	            {
+	                var chosen = cands[rnd.Next(cands.Count)];
+	                assignedByPuzzle[p] = chosen;
+	                foreach (var otherKvp in candidatesByPuzzle)
+	                {
+	                    if (otherKvp.Key != p)
+	                        otherKvp.Value.Remove(chosen);
+	                }
+	            }
+	        }
+
+	        // Escape items no puzzle picked: with EscapeItemPuzzleChance they go straight into a free puzzle spot,
+	        // otherwise (or if none fits) into a free spawn area. Both are placed now, before the puzzle items.
+	        if (requiredEscapeItemNames != null && itemsByName != null)
+	        {
+	            foreach (var reqName in requiredEscapeItemNames)
+	            {
+	                if (!itemsByName.TryGetValue(reqName, out var reqItem) || reqItem == null) continue;
+	                if (assignedByPuzzle.Values.Any(x => x == reqItem)) continue;
+	                if (rnd.NextDouble() < (double)EscapeItemPuzzleChance && puzzleDefs != null && puzzleDefs.Count > 0)
+	                {
+	                    var compatiblePuzzles = sortedPuzzles
+	                        .Where(p => p.spawnPoint != null && !usedPuzzleSpawns.Contains(p.spawnPoint) && assignedByPuzzle[p] == null && IsItemAllowedForPuzzle(reqItem, p))
+	                        .ToList();
+	                    if (compatiblePuzzles.Count > 0)
+	                    {
+	                        var targetP = compatiblePuzzles[rnd.Next(compatiblePuzzles.Count)];
+	                        PlaceItemAtTransform(reqItem, targetP.spawnPoint, false);
+	                        usedPuzzleSpawns.Add(targetP.spawnPoint);
+	                        usedItemNames.Add(reqName);
+	                        puzzleHasItem[targetP.puzzleName] = true;
+	                        continue;
+	                    }
+	                }
+	                PlaceItemInFreeArea(reqItem);
+	                usedItemNames.Add(reqName);
+	            }
+	        }
+
+	        foreach (var p in sortedPuzzles)
+	        {
+	            if (usedPuzzleSpawns.Contains(p.spawnPoint)) continue;
+	            if (assignedByPuzzle.TryGetValue(p, out var item) && item != null)
+	            {
+	                var d = item.GetComponent<ItemSeedData>();
+	                if (!usedItemNames.Contains(d.itemName))
+	                {
+	                    PlaceItemAtTransform(item, p.spawnPoint, false);
+	                    usedPuzzleSpawns.Add(p.spawnPoint);
+	                    usedItemNames.Add(d.itemName);
+	                    puzzleHasItem[p.puzzleName] = true;
+	                }
+	                else
+	                {
+	                    assignedByPuzzle[p] = null;
+	                }
+	            }
+	        }
+
+	        foreach (var p in sortedPuzzles)
+	        {
+	            if (usedPuzzleSpawns.Contains(p.spawnPoint) || puzzleHasItem[p.puzzleName]) continue;
+	            var cands = allItems.Where(x => x != null && x.GetComponent<ItemSeedData>() != null)
+	                                .Where(x => !usedItemNames.Contains(x.GetComponent<ItemSeedData>().itemName))
+	                                .Where(x => IsItemAllowedForPuzzle(x, p))
+	                                .Where(x => x.GetComponent<ItemSeedData>().category != 4)
+	                                .ToList();
+	            if (cands.Count == 0)
+	            {
+	                cands = allItems.Where(x => x != null && x.GetComponent<ItemSeedData>() != null)
+	                                .Where(x => !usedItemNames.Contains(x.GetComponent<ItemSeedData>().itemName))
+	                                .Where(x => x.GetComponent<ItemSeedData>().category != 4)
+	                                .ToList();
+	            }
+	            if (cands.Count > 0)
+	            {
+	                var item = cands[rnd.Next(cands.Count)];
+	                var d = item.GetComponent<ItemSeedData>();
+	                PlaceItemAtTransform(item, p.spawnPoint, false);
+	                usedPuzzleSpawns.Add(p.spawnPoint);
+	                usedItemNames.Add(d.itemName);
+	                puzzleHasItem[p.puzzleName] = true;
+	            }
+	        }
+
+	        if (spawnAreas != null && itemsByName != null)
+	        {
+	            foreach (var area in spawnAreas)
+	            {
+	                if (area != null && !string.IsNullOrEmpty(area.mandatoryItemName))
+	                {
+	                    if (itemsByName.TryGetValue(area.mandatoryItemName, out var item) && item != null)
+	                    {
+	                        if (!usedItemNames.Contains(area.mandatoryItemName))
+	                        {
+	                            PlaceItemInSpecificFreeArea(item, area);
+	                            usedItemNames.Add(area.mandatoryItemName);
+	                        }
+	                    }
+	                }
+	            }
+	        }
+
+	        if (fillAllFreeSpawns && allItems != null)
+	        {
+	            var remainingItems = allItems.Where(x => x != null && x.GetComponent<ItemSeedData>() != null)
+	                                         .Where(x => !usedItemNames.Contains(x.GetComponent<ItemSeedData>().itemName))
+	                                         .ToList();
+	            Shuffle(remainingItems);
+	            foreach (var item in remainingItems)
+	            {
+	                PlaceItemInFreeArea(item);
+	            }
+	        }
+
+	        foreach (var kvp in puzzleHasItem)
+	        {
+	            Debug.Log(kvp.Key + ": " + kvp.Value);
+	        }
+
+	        if (!DetectCircularDependencies() && ValidatePuzzleDependencies())
+	        {
+	            success = true;
+	        }
+	    }
+	}
+}
+
+===== Assets/Scripts/Assembly-CSharp/SeedManager.cs (34 lignes) =====
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+public partial class SeedManager : MonoBehaviour
+{
+	private class OriginalState
+	{
+		public Vector3 pos;
+
+		public Quaternion rot;
+
+		public bool active;
+
+		public bool kinematic;
+	}
+	public List<GameObject> allItems;
+	public List<PuzzleDef> puzzleDefs;
+	public List<string> requiredEscapeItemNames;
+	public SpawnArea[] spawnAreas;
+	public int Seed;
+	public bool RandomizeSeed;
+	public bool activatePlacedItems;
+	public bool fillAllFreeSpawns;
+	public bool Rigid;
+	public float EscapeItemPuzzleChance;
+	public System.Random rnd;
+	public Dictionary<string, GameObject> itemsByName;
+	public HashSet<string> usedItemNames;
+	public HashSet<Transform> usedPuzzleSpawns;
+	public Dictionary<string, bool> puzzleHasItem;
+	private const int MaxAttempts = 50;
+	private Dictionary<GameObject, OriginalState> originalStates;
+}
+
+===== Assets/Scripts/Assembly-CSharp/SlendrinaMenu.Ported.cs (31 lignes) =====
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using TMPro;
+using UnityEngine;
+using UnityEngine.AI;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+// Ported from Annotated-Pseudocode/SlendrinaMenu.c (Granny Legacy, IL2CPP x64).
+public partial class SlendrinaMenu
+{
+	public SlendrinaMenu()
+	{
+		TimerMaxTeleport = 5f;
+	}
+
+	private void Update()
+	{
+		TimerTeleport += Time.deltaTime;
+		if (TimerTeleport < TimerMaxTeleport)
+		{
+			return;
+		}
+		int index = UnityEngine.Random.Range(0, TeleportPositions.Length);
+		transform.position = TeleportPositions[index].position;
+		transform.rotation = TeleportPositions[index].rotation;
+		TimerTeleport = 0f;
+		TimerMaxTeleport = UnityEngine.Random.Range(4f, 8.5f);
+	}
+}
+
+===== Assets/Scripts/Assembly-CSharp/SlendrinaMenu.cs (8 lignes) =====
+using UnityEngine;
+
+public partial class SlendrinaMenu : MonoBehaviour
+{
+	public Transform[] TeleportPositions;
+	public float TimerTeleport;
+	public float TimerMaxTeleport;
+}
+
+===== Assets/Scripts/Assembly-CSharp/WaterSplash.Ported.cs (21 lignes) =====
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using TMPro;
+using UnityEngine;
+using UnityEngine.AI;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+// Ported from Annotated-Pseudocode/WaterSplash.c (Granny Legacy, IL2CPP x64).
+public partial class WaterSplash
+{
+	private void OnTriggerEnter(Collider other)
+	{
+		if (other.gameObject.tag == "Player" && CanSplash)
+		{
+			CanSplash = false;
+			Audio.Play();
+		}
+	}
+}
+
+===== Assets/Scripts/Assembly-CSharp/WaterSplash.cs (7 lignes) =====
+using UnityEngine;
+
+public partial class WaterSplash : MonoBehaviour
+{
+	public bool CanSplash;
+	public AudioSource Audio;
+}
+
+===== Assets/Scripts/Assembly-CSharp/Cauldron.Ported.cs (29 lignes) =====
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using TMPro;
+using UnityEngine;
+using UnityEngine.AI;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+// Ported from Annotated-Pseudocode/Cauldron.c (Granny Legacy, IL2CPP x64).
+public partial class Cauldron
+{
+	private void OnTriggerEnter(Collider other)
+	{
+		ItemSeedData item = other.gameObject.GetComponent<ItemSeedData>();
+		if (item && item.itemName == "Rat" && !SpectralGranny.activeSelf)
+		{
+			MagicSpawn.SetActive(true);
+			SpectralGranny.SetActive(true);
+			UnityEngine.Object.Destroy(other.gameObject);
+		}
+		item = other.gameObject.GetComponent<ItemSeedData>();
+		if (item && item.itemName == "Gas")
+		{
+			UnityEngine.Object.Instantiate(Explosion, other.transform.position, other.transform.rotation);
+			UnityEngine.Object.Destroy(other.gameObject);
+		}
+	}
+}
+
+===== Assets/Scripts/Assembly-CSharp/ChatController.Ported.cs (27 lignes) =====
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using TMPro;
+using UnityEngine;
+using UnityEngine.AI;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+// Ported from Annotated-Pseudocode/ChatController.c (Granny Legacy, IL2CPP x64).
+public partial class ChatController
+{
+	// TextMesh Pro example: appends each submitted line with a [hh:mm:ss] timestamp.
+	private void OnEnable() { ChatInputField.onSubmit.AddListener(AddToChatOutput); }
+	private void OnDisable() { ChatInputField.onSubmit.RemoveListener(AddToChatOutput); }
+	private void AddToChatOutput(string newText)
+	{
+	    ChatInputField.text = string.Empty;
+	    var now = System.DateTime.Now;
+	    string line = "[<#FFFF80>" + now.Hour.ToString("d2") + ":" + now.Minute.ToString("d2") + ":" + now.Second.ToString("d2") + "</color>] " + newText;
+	    if (ChatDisplayOutput != null)
+	        ChatDisplayOutput.text = ChatDisplayOutput.text == string.Empty ? line : ChatDisplayOutput.text + "\n" + line;
+	    ChatInputField.ActivateInputField();
+	    ChatScrollbar.value = 0;
+	}
+}
+
+===== Assets/Scripts/Assembly-CSharp/ChatController.cs (10 lignes) =====
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+public partial class ChatController : MonoBehaviour
+{
+	public TMP_InputField ChatInputField;
+	public TMP_Text ChatDisplayOutput;
+	public Scrollbar ChatScrollbar;
+}
+
+===== Assets/Scripts/Assembly-CSharp/CompartmentItemSetup.Ported.cs (51 lignes) =====
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using TMPro;
+using UnityEngine;
+using UnityEngine.AI;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+// Ported from Annotated-Pseudocode/CompartmentItemSetup.c (Granny Legacy, IL2CPP x64).
+public partial class CompartmentItemSetup
+{
+	private void Start()
+	{
+		StartCoroutine(SetItOff());
+	}
+
+	private IEnumerator SetItOff()
+	{
+		yield return new WaitForSeconds(5f);
+		PlacedItemIn = true;
+	}
+
+	private void OnTriggerEnter(Collider other)
+	{
+		if (PlacedItemIn || other.gameObject.layer != LayerMask.NameToLayer("Item"))
+		{
+			return;
+		}
+		bool match = false;
+		foreach (string tag in SpecificTags)
+		{
+			if (other.gameObject.GetComponent<ItemSeedData>().itemName == tag)
+			{
+				match = true;
+			}
+		}
+		if (match)
+		{
+			PlacedItemIn = true;
+			other.transform.SetParent(transform);
+			return;
+		}
+		other.transform.position = RedirectPosition.position;
+		Rigidbody body = other.transform.GetComponent<Rigidbody>();
+		if (body != null)
+		{
+			body.isKinematic = false;
+		}
+	}
+}
+
+===== Assets/Scripts/Assembly-CSharp/CribTrigger.Ported.cs (149 lignes) =====
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using TMPro;
+using UnityEngine;
+using UnityEngine.AI;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+// Ported from Annotated-Pseudocode/CribTrigger.c (Granny Legacy, IL2CPP x64).
+public partial class CribTrigger
+{
+	public CribTrigger() { SpeedFadeSlendrina = .5f; SpeedFadeSlendrinaH = .2f; FadeHatSpeed = 2; }
+	private void Start()
+	{
+	    PlayerPrefs.SetInt("Teddied", 0);
+	    TeddyM.shader = Shader.Find("Particles/Standard Unlit");
+	    TeddyM.color = new Color(.5943396f, .5943396f, .5943396f, 1);
+	    StartTeddy = TeddyM.color;
+	    mats = new Material[RS.Length];
+	    for (int i = 0; i < RS.Length; i++)
+	    {
+	        if (RS[i] == null) continue;
+	        mats[i] = RS[i].material;
+	        SetMaterialToFadeMode(mats[i]);
+	    }
+	}
+	private void Update()
+	{
+	    TeddyM.color = StartTeddy;
+	    SlendrinaBodyM.color = StartSlendrinaBody;
+	    SlendrinaHairM.color = StartSlendrinaHair;
+	    if (!SlendrinaFades)
+	    {
+	        StartSlendrinaBody.a -= Time.deltaTime * SpeedFadeSlendrina;
+	        StartSlendrinaHair.a -= Time.deltaTime * SpeedFadeSlendrinaH;
+	    }
+	    else
+	    {
+	        StartSlendrinaBody.a += Time.deltaTime * SpeedFadeSlendrina;
+	        if (StartSlendrinaHair.a < .388235f) StartSlendrinaHair.a += Time.deltaTime * SpeedFadeSlendrinaH;
+	    }
+	    if (TeddyFade) StartTeddy.a -= Time.deltaTime * .5f;
+	    StartTeddy.a = Mathf.Clamp01(StartTeddy.a);
+	    StartSlendrinaBody.a = Mathf.Clamp01(StartSlendrinaBody.a);
+	    StartSlendrinaHair.a = Mathf.Clamp01(StartSlendrinaHair.a);
+	    if (Slendrina.activeSelf)
+	    {
+	        Vector3 p = PlayerP.position;
+	        Slendrina.transform.LookAt(new Vector3(p.x, Slendrina.transform.position.y, p.z));
+	    }
+	    var white = WhiteScreen.color;
+	    WhiteScreen.color = new Color(white.r, white.g, white.b, AlphaWhite);
+	    if (!FadeWhiteScreenIn) { if (0 < AlphaWhite) AlphaWhite -= Time.deltaTime * .2f; }
+	    else if (AlphaWhite <= 1.1f) AlphaWhite += Time.deltaTime * 1.5f;
+	    if (!HatAvailable) return;
+	    alpha = Mathf.MoveTowards(alpha, FadeTheHats ? 1 : 0, Time.deltaTime * FadeHatSpeed);
+	    ApplyAlpha();
+	}
+	// Putting the teddy in the crib: Slendrina appears for a while, the house enemies are sent away (or, with Slendrina as
+	// an enemy, she is calmed), and "Teddied" unlocks the good ending.
+	private void OnTriggerEnter(Collider other)
+	{
+	    var data = other.gameObject.GetComponent<ItemSeedData>();
+	    if (!data || data.itemName != "Teddy") return;
+	    Destroy(other.gameObject.GetComponent<ItemSeedData>());
+	    GlowEffect.SetActive(true);
+	    if (Granny.activeSelf)
+	    {
+	        var ai = Granny.GetComponent<AI_Granny>();
+	        ai.Agent.enabled = false;
+	        Granny.transform.position = Pos1.position;
+	        ai.Agent.enabled = true;
+	        if (ai.IsChasing) ai.EnemyVision.TimerStopVision = 100;
+	    }
+	    if (Grandpa.activeSelf)
+	    {
+	        var ai = Grandpa.GetComponent<AI_Grandpa>();
+	        ai.Agent.enabled = false;
+	        Grandpa.transform.position = Pos2.position;
+	        ai.Agent.enabled = true;
+	        if (ai.IsChasing) ai.EnemyVision.TimerStopVision = 100;
+	    }
+	    TeddyM.shader = Shader.Find("Legacy Shaders/Transparent/Diffuse");
+	    TeddyFade = true;
+	    StartCoroutine(SlendrinaTimer());
+	    TeddyObj = other.gameObject;
+	    if (TeddyObj.GetComponent<Outline>() != null) Destroy(TeddyObj.GetComponent<Outline>());
+	    if (PlayerPrefs.GetInt("SlendrinaEnemy") == 1)
+	    {
+	        EnemyHouse.SetActive(false);
+	        if (ShakeAnim.IsPlaying("LookAtSlendrina")) ShakeAnim.Play("IdleShake");
+	        StartCoroutine(SlendrinaBegoneEnemy());
+	    }
+	    if (PlayerPrefs.GetInt("FlashLightIsOn") != 1) return;
+	    var flash = other.gameObject.GetComponent<FlashlightLogic>();
+	    if (!flash) return;
+	    flash.enabled = false;
+	    var renderer = other.gameObject.GetComponent<Renderer>();
+	    if (renderer) renderer.sharedMaterial = TeddyM;
+	}
+	private IEnumerator SlendrinaTimer()
+	{
+	    yield return new WaitForSeconds(2);
+	    Destroy(TeddyObj);
+	    Slendrina.SetActive(true);
+	    SlendrinaFades = true; HatAvailable = true; FadeTheHats = true;
+	    PlayerPrefs.SetInt("SlendrinaUnlock", 1);
+	    yield return new WaitForSeconds(10);
+	    Smoke.Stop();
+	    SlendrinaFades = false; FadeTheHats = false;
+	    yield return new WaitForSeconds(2);
+	    var col = Slendrina.GetComponent<Collider>();
+	    if (!col) yield break;
+	    col.enabled = false;
+	    if (PlayerPrefs.GetInt("SlendrinaEnemy") == 1 && PlayerPrefs.GetInt("FlashL") == 1) ItemDropPoint.SetActive(true);
+	    yield return new WaitForSeconds(4);
+	    Slendrina.SetActive(false);
+	    PlayerPrefs.SetInt("Teddied", 1);
+	}
+	private IEnumerator SlendrinaBegoneEnemy()
+	{
+	    yield return new WaitForSeconds(7);
+	    yield return new WaitForSeconds(1.5f);
+	    SlendrinaFades = false; FadeTheHats = false;
+	    yield return new WaitForSeconds(1);
+	    var col = Slendrina ? Slendrina.GetComponent<Collider>() : null;
+	    if (col) col.enabled = false;
+	}
+	public void ApplyAlpha()
+	{
+	    foreach (var m in mats)
+	    {
+	        if (m == null) continue;
+	        var c = m.color; c.a = alpha; m.color = c;
+	    }
+	}
+	public void SetMaterialToFadeMode(Material m)
+	{
+	    m.SetFloat("_Mode", 2);
+	    m.SetInt("_SrcBlend", 5);
+	    m.SetInt("_DstBlend", 10);
+	    m.SetInt("_ZWrite", 0);
+	    m.DisableKeyword("_ALPHATEST_ON");
+	    m.EnableKeyword("_ALPHABLEND_ON");
+	    m.DisableKeyword("_ALPHAPREMULTIPLY_ON");
+	    m.renderQueue = 3000;
+	}
+}
+
+===== Assets/Scripts/Assembly-CSharp/Days.Ported.cs (281 lignes) =====
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using TMPro;
+using UnityEngine;
+using UnityEngine.AI;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+// Ported from Annotated-Pseudocode/Days.c (Granny Legacy, IL2CPP x64).
+public partial class Days
+{
+	private void Start()
+	{
+		ConfigureRun();
+		StartCoroutine(StartDays());
+	}
+	private void ConfigureRun()
+	{
+		int difficulty = PlayerPrefs.GetInt("Diff", 1);
+		int version = PlayerPrefs.GetInt("CURVERSION", 8);
+		bool extraLocks = PlayerPrefs.GetInt("EL", 0) == 1 && version >= 3;
+		if (PlayerPrefs.GetInt("Arachno", 0) == 1)
+		{
+			SetActive(SpiderWebs, false); SetActive(SpiderWall, false); SetActive(Webs, false);
+			if (SpiderAtticSMR != null) SpiderAtticSMR.enabled = false;
+			if (SpiderMomSMR != null) SpiderMomSMR.enabled = false;
+			if (SpidersHallo != null) foreach (var spider in SpidersHallo) SetActive(spider, false);
+			SetActive(SpiderMomSpray, true); SetActive(SpiderAtticSpray, true);
+		}
+		if (extraLocks)
+		{
+			SetActive(ExtremeLock, true); SetActive(HardLock, true); SetActive(NormalLock, true);
+			SetActive(Codes, true); SetActive(Batteries, true);
+		}
+		else if (version <= 2)
+		{
+			SetActive(Codes, true); SetActive(ExtremeLock, false); SetActive(HardLock, false);
+			if (difficulty >= 3) SetActive(GridExtreme, false);
+			if (difficulty >= 4 && GridImpossible != null) foreach (var grid in GridImpossible) SetActive(grid, false);
+		}
+		else
+		{
+			if (difficulty == 0) { SetActive(NormalLock, false); SetActive(ExtremeLock, false); SetActive(HardLock, false); }
+			if (difficulty == 1) { SetActive(Codes, true); SetActive(ExtremeLock, false); SetActive(HardLock, false); }
+			if (difficulty == 2) { SetActive(HardLock, true); SetActive(Codes, true); SetActive(Batteries, true); SetActive(ExtremeLock, false); }
+			if (difficulty >= 3)
+			{
+				SetActive(ExtremeLock, true); SetActive(HardLock, true); SetActive(Codes, true); SetActive(Batteries, true);
+				if (difficulty < 5) SetActive(NoiseTRN, false);
+			}
+		}
+		if (difficulty == 0) SetActive(NormalFeature, false);
+		if (difficulty == 2) SetActive(EasyFeature, false);             // Normal+ (incl. its creaking floors) stays on Hard, with or without extra locks
+		SetActive(ExtremeFeature, difficulty >= 3); SetActive(ImpossibleFeature, difficulty >= 4);
+		if (difficulty >= 3) { if (extraLocks || version > 2) SetActive(EasyFeature, false); SetActive(NormalFeature, false); }
+		if (difficulty == 5)
+		{
+			SetActive(HollowFeature, true);
+			foreach (var item in new[] { PepperSpray, ClosetDoor1, ClosetDoor2, BackyardBoxDoor, CoffinBackyard, Bed1HideTrigger, Bed2HideTrigger, Bed3HideTrigger, AmmoSetSh2, Dart1, Dart2 }) SetActive(item, false);
+			if (BathroomFallHatch != null)
+			{
+				BathroomFallHatch.enabled = false;
+				var noise = BathroomFallHatch.GetComponentInChildren<SoundTrigger>();
+				if (noise != null) noise.enabled = false;
+			}
+		}
+		if (!extraLocks && version != 8) SetActive(NumberPads, false);
+		bool dark = difficulty >= 3 || PlayerPrefs.GetInt("Dark", 0) == 1;
+		// Decompile tweak: "Dark option" halves the darkness of Dark/Darker mode (doubling the fog end distance
+		// halves the fog density), since the default is too dark on some screens.
+		bool darkOption = PlayerPrefs.GetInt("DarkOption", 0) == 1;
+		RenderSettings.fog = dark;
+		if (dark) RenderSettings.fogEndDistance = (difficulty == 3 ? 6f : difficulty >= 4 ? 7.4f : 13.5f) * (darkOption ? 2f : 1f);
+		bool nightmare = PlayerPrefs.GetInt("Textures", 0) == 1;
+		int chase = PlayerPrefs.GetInt("Chase", 0);
+		if (HuntSource != null)
+		{
+			HuntSource.clip = nightmare ? (chase == 2 ? HuntG2NM : chase == 3 ? HuntG3NM : HuntDefaultNM) :
+				(chase == 1 ? HuntClassic : chase == 2 ? HuntG2 : chase == 3 ? HuntG3 : HuntDefault);
+			if (!nightmare && chase == 1) HuntSource.pitch = 1.1f;
+		}
+		RenderSettings.skybox = dark ? null : nightmare ? NM : Normal;
+		if (nightmare)
+		{
+			if (IGSource != null) IGSource.clip = BGNM;
+			if (PepperEffect != null) { var main = PepperEffect.main; main.startColor = Color.red; }
+			if (PepperEffectGranny != null) { var main = PepperEffectGranny.main; main.startColor = Color.red; }
+			if (SeeEnemy != null) SeeEnemy.clip = SeeNM;
+			if (OutSource != null) { OutSource.clip = OutNM; SetActive(OutSource.gameObject, false); }
+			SetActive(NMStuff, true); SetActive(OldWater, false);
+		}
+		if (PlayerPrefs.GetInt("LightsHouse", 0) == 1) { SetActive(LightBulbs, true); AddBulbSpotLights(); }
+		if (nightmare && PlayerPrefs.GetInt("NightmareFog", 0) == 1) EnableNightmareFog();
+	}
+
+	// Added for the decompile: the game ships three red fog volumes (Nightmare-Stuff/Fogs) that are never switched on.
+	// The "Nightmare Fog" menu option (only available with Nightmare textures) turns them on around the player so
+	// the whole house is foggy. The house lights don't remove it.
+	private void EnableNightmareFog()
+	{
+		if (Player == null) return;
+		NightmareFogFollow.Setup(NMStuff, Player.transform);
+	}
+	private void Update()
+	{
+		ValueFade = Mathf.Clamp01(ValueFade + (BeganDay ? 2f : -2f) * Time.deltaTime);
+		foreach (var text in DayImages()) if (text != null) text.color = new Color(1f, 1f, 1f, ValueFade);
+		if (PlayerBedAnim != null && PlayerBedAnim.transform.parent != null && PlayerBedAnim.transform.parent.gameObject.activeSelf && !Paused.IsPaused && Input.GetKeyDown(KeyCode.B)) Time.timeScale = 15f;
+		if (NormalLock != null && !NormalLock.activeSelf) SetActive(CodeMain, false);
+		if (HardLock != null && !HardLock.activeSelf) SetActive(BatteryMain, false);
+	}
+	public void StartNew()
+	{
+		if (CurrentDay == (ExtraDay ? 6f : 5f)) { if (GOvers != null) GOvers.GameOverCall(); }
+		else { CurrentDay += 1f; StartCoroutine(StartDays()); }
+		var falling = Player != null ? Player.GetComponent<FallingHolder>() : null;
+		if (falling != null) { falling.FallDurationHold = 1f; falling.DeathFall = false; }
+		if (EC != null && EC.PutDownMom) EC.CrawlFaster();
+	}
+	public IEnumerator StartDays()
+	{
+		yield return new WaitForSeconds(2f);
+		Cursor.visible = false;
+		if (CurrentDay == 0f) CurrentDay = 1f;
+		int day = Mathf.RoundToInt(CurrentDay);
+		if (day < 1 || day > 6) yield break;
+		if (day > 1) ResetForNewDay(day);
+		yield return new WaitForSeconds(3f);
+		Image dayText = day == 5 ? (ExtraDay ? Text_Day5 : Text_Day5Final) : DayImages()[day == 6 ? 6 : day - 1];
+		if (AudioHold != null && DayTextPopup != null) AudioHold.PlayOneShot(DayTextPopup);
+		if (dayText != null) SetActive(dayText.gameObject, true);
+		BeganDay = true;
+		yield return new WaitForSeconds(2f);
+		BeganDay = false;
+		if (day == 1) SetActive(NMStuff2, false);
+		SetActive(BedNoise, true);
+		if (IGSource != null) SetActive(IGSource.gameObject, true);
+		if (PlayerBedAnim != null) PlayerBedAnim.CrossFade(day == 1 || day == 6 ? "PlayerInBed" : day <= 3 ? "PlayerInBed2" : "PlayerInBed3");
+		if (BlackScreen != null) BlackScreen.CrossFadeAlpha(0f, 2.5f, false);
+		yield return new WaitForSeconds(10.5f);
+		if (OutSource != null) SetActive(OutSource.gameObject, true);
+		if (dayText != null) SetActive(dayText.gameObject, false);
+		if (PlayerBedAnim != null && PlayerBedAnim.transform.parent != null) SetActive(PlayerBedAnim.transform.parent.gameObject, false);
+		SetActive(BedNoise, false); SetActive(Player, true); SetActive(UIElements, true); SetActive(PauseManager, true);
+		if (day > 1) SetActive(Texts, true);
+		if (day == 2 && RayPick != null && RayPick.T_NeedShit != null)
+		{
+			var hint = RayPick.T_NeedShit; SetActive(hint, true);
+			var timer = hint.GetComponent<TextManager>(); if (timer != null) timer.Add();
+			var label = hint.GetComponent<TMP_Text>(); if (label != null) label.text = "I have to leave this house";
+		}
+		DisableCaught();
+		SpawnEnemies();
+		Time.timeScale = 1f;
+		if (EC != null) EC.SlendrinaSpawn();
+	}
+	private Image[] DayImages() { return new[] { Text_Day1, Text_Day2, Text_Day3, Text_Day4, Text_Day5, Text_Day5Final, Text_Day6 }; }
+	private void ResetForNewDay(int day)
+	{
+		if (ObstacleSauna != null) ObstacleSauna.carving = false;
+		SetActive(BCam1, false); SetActive(BCam2, false); SetActive(BCam3, false); SetActive(UIElements, false);
+		if (day >= 4) SetActive(Day4Blood, true);
+		if (day == 4) SetActive(BedBlood, true);
+		if (EC != null)
+		{
+			if (EC.SpawnCheck != null) { EC.SpawnCheck.Floor1 = false; EC.SpawnCheck.Floor2 = true; EC.SpawnCheck.CellarFloor = false; EC.SpawnCheck.OldHouseFloor = false; }
+			EC.GrannyKilled = false;
+			if (EC.SDeath != null) { EC.SDeath.GrannyPresence = false; EC.SDeath.GrandpaPresence = false; }
+			if (EC.GrannyGoneText != null) SetActive(EC.GrannyGoneText.gameObject, false);
+			if (EC.GrandpaGoneText != null) SetActive(EC.GrandpaGoneText.gameObject, false);
+		}
+		KillRagdolls(); DoorsClose();
+		if (Furni != null) Furni.CleanUp();
+		NoiseObjectsKilled();
+		if (RemoveRay != null) RemoveRay.Trapped = false;
+		CamFOVReset();
+		if (ScreenEffects != null) { ScreenEffects.Hurt = false; ScreenEffects.Blood = 0f; if (ScreenEffects.BloodScreenHit != null) SetActive(ScreenEffects.BloodScreenHit.gameObject, false); }
+		if (EC != null) EC.EnemyRearrange();
+		if (Exit_SC != null) Exit_SC.StopNewDay();
+		if (BGManager != null)
+		{
+			BGManager.InHouse = true; BGManager.InOutside = false; BGManager.InAttic = false; BGManager.InCellar = false;
+			if (BGManager.HouseMusic != null) SetActive(BGManager.HouseMusic.gameObject, true);
+		}
+		if (GroundC != null) GroundC.transform.localPosition = new Vector3(0f, -0.424f, 0f);
+		if (ShakeCam != null) ShakeCam.transform.localPosition = new Vector3(0f, 1.794f, 0f);
+		if (Player != null)
+		{
+			var controller = Player.GetComponent<CharacterController>();
+			bool controllerEnabled = controller != null && controller.enabled;
+			if (controller != null) controller.enabled = false;
+			if (PositionPlayerBack != null) Player.transform.SetPositionAndRotation(PositionPlayerBack.position, PositionPlayerBack.rotation);
+			if (controller != null) { controller.center = new Vector3(0f, 0.63f, 0f); controller.height = 2.45f; controller.enabled = controllerEnabled; }
+			var crouch = Player.GetComponent<CrouchHolder>();
+			if (crouch != null) { crouch.IsCrouched = false; crouch.isCrouching = false; crouch.Starter = true; crouch.Disabled = false; }
+			var fps = Player.GetComponent<MobileFPS>();
+			if (fps != null) { fps.InWeb = false; fps.InElev = false; fps.ResetRotation(); fps.isAllowedToMove = true; fps.IsCrouched = false; fps.AbleToMove = true; fps.CamK = true; }
+		}
+		if (PlayerBedAnim != null && PlayerBedAnim.transform.parent != null) SetActive(PlayerBedAnim.transform.parent.gameObject, true);
+	}
+	private void SpawnEnemies()
+	{
+		if (EC == null) return;
+		bool granny = PlayerPrefs.GetInt("Granny", 1) == 1 || PlayerPrefs.GetInt("Diff", 1) >= 3;
+		if (granny)
+		{
+			PlayerPrefs.SetInt("Granny", 1); EC.SpawnGranny();
+			var ai = EC.Granny != null ? EC.Granny.GetComponent<AI_Granny>() : null;
+			if (ai != null) { if (PlayerPrefs.GetInt("GrannyWP", 0) == 1) SetActive(ai.Crossbow, true); if (PlayerPrefs.GetInt("GrannyWP", 0) == 2) SetActive(ai.Spray, true); }
+		}
+		int grandpa = PlayerPrefs.GetInt("Grandpa", 0);
+		if (grandpa == 1 || grandpa == 2) { if (grandpa == 2) SetActive(EC.ShotgunGrandpa, true); EC.SpawnGrandpa(); }
+	}
+	public void DoorsClose()
+	{
+		foreach (var door in new[] { Drawer1, Drawer2, Drawer3, Drawer4, Drawer5, Drawer6, Drawer7, Drawer8, Closet1, Closet2, Closet3, Door1, Door2, Door3, Door4, Door5, Door6, Door7, Door8, Door9, Door10, Door11, Door12, Fridge, Cabinet1, Cabinet2, Cabinet3, Cabinet4, Cabinet5, Cabinet6, Dulap1, Dulap2, Dulap3, Dulap4, Locker, Playhouse, OldCabinet }) if (door != null) door.AttemptClose();
+	}
+	public void NoiseObjectsKilled()
+	{
+		foreach (string tag in new[] { "noiseobject", "noiseobiect", "BearTrapActivated" })
+			foreach (var item in GameObject.FindGameObjectsWithTag(tag)) UnityEngine.Object.Destroy(item);
+	}
+	public void KillRagdolls()
+	{
+		if (GameObject.Find("GrannyFreezeDoll(Clone)") != null)
+		{
+			var holder = GameObject.Find("GrannyFreeze"); var freeze = holder != null ? holder.GetComponent<Freeze_Granny>() : null;
+			if (freeze != null) freeze.DestructionRagdolls();
+		}
+		if (GameObject.Find("GrandpaFreezeDoll(Clone)") != null)
+		{
+			var holder = GameObject.Find("TriggerBreakDoll"); var freeze = holder != null ? holder.GetComponent<Freeze_Grandpa>() : null;
+			if (freeze != null) freeze.DestructionRagdolls();
+		}
+		foreach (var item in GameObject.FindGameObjectsWithTag("Shotgun2")) UnityEngine.Object.Destroy(item);
+		foreach (string name in new[] { "GrannyRagdoll(Clone)", "GranpaRagdoll(Clone)" }) { var item = GameObject.Find(name); if (item != null) UnityEngine.Object.Destroy(item); }
+		if (PlayerPrefs.GetInt("Granny", 1) == 1 || PlayerPrefs.GetInt("Diff", 1) >= 3)
+		{
+			int weapon = PlayerPrefs.GetInt("GrannyWP", 0);
+			var item = weapon == 1 ? GameObject.Find("Crossbow") : weapon == 2 ? GameObject.Find("PepperSpray") : null;
+			if (item != null) UnityEngine.Object.Destroy(item);
+		}
+	}
+	public void DisableCaught()
+	{
+		if (EC == null) return;
+		var granny = EC.Granny != null ? EC.Granny.GetComponent<AI_Granny>() : null;
+		var grandpa = EC.Grandpa != null ? EC.Grandpa.GetComponent<AI_Grandpa>() : null;
+		if (granny != null) granny.CaughtPlayer = false;
+		if (grandpa != null) grandpa.CaughtPlayer = false;
+	}
+	private void CamFOVReset()
+	{
+		var camera = CamN != null ? CamN.GetComponent<Camera>() : null;
+		if (camera != null) camera.fieldOfView = 60f + 5f * Mathf.Clamp(PlayerPrefs.GetInt("FOV", 1), 0, 7);
+	}
+	private static void SetActive(GameObject item, bool active) { if (item != null && item.activeSelf != active) item.SetActive(active); }
+
+	// Added for the decompile (the original game's bulbs are only meshes, so the "Lights" option lit nothing): a small
+	// light under each bulb. They're vertex lights, worked out in each object's normal pass: per-pixel lights cost every
+	// nearby object one more draw per bulb, and with 84 bulbs a hallway went from ~320 to ~4,000 draw calls (27 FPS).
+	private void AddBulbSpotLights()
+	{
+		if (LightBulbs == null) return;
+		foreach (var bulb in LightBulbs.GetComponentsInChildren<Renderer>(true))
+		{
+			if (bulb.transform.Find("BulbSpotLight") != null) continue;
+			var go = new GameObject("BulbSpotLight");
+			go.transform.SetParent(bulb.transform, false);
+			go.transform.position = bulb.bounds.center + Vector3.down * 0.05f;
+			var light = go.AddComponent<Light>();
+			light.type = LightType.Point; // Vertex lighting treats every light as a point light.
+			light.range = 5f;
+			light.intensity = 1.3f;
+			light.color = new Color(1f, 0.92f, 0.78f);
+			light.shadows = LightShadows.None;
+			light.renderMode = LightRenderMode.ForceVertex;
+		}
+	}
+}
+
+===== Assets/Scripts/Assembly-CSharp/ExplodingCoffinItemManagement.Ported.cs (51 lignes) =====
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using TMPro;
+using UnityEngine;
+using UnityEngine.AI;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+// Ported from Annotated-Pseudocode/ExplodingCoffinItemManagement.c (Granny Legacy, IL2CPP x64).
+public partial class ExplodingCoffinItemManagement
+{
+	// The item placed in the exploding-coffins room goes into one of the two coffins at random; that coffin's number pad
+	// appears and ObjectsManager.NumberChoosen remembers which coffin is safe (DoorRay blows up the other one).
+	private void OnTriggerEnter(Collider other)
+	{
+	    if (PlacedItemInItsSpot) return;
+	    var data = other.gameObject.GetComponent<ItemSeedData>();
+	    if (!data) return;
+	    Transform p1, p2;
+	    switch (data.itemName)
+	    {
+	        case "Winch": p1 = WinchHandle_P1; p2 = WinchHandle_P2; break;
+	        case "RoboData": p1 = RoboData_P1; p2 = RoboData_P2; break;
+	        case "Pliers": p1 = Pliers_P1; p2 = Pliers_P2; break;
+	        case "SPKey": p1 = SPKey_P1; p2 = SPKey_P2; break;
+	        case "SafeKey": p1 = SafeKey_P1; p2 = SafeKey_P2; break;
+	        case "Melon": p1 = Melon_P1; p2 = Melon_P2; break;
+	        case "PDKey": p1 = PDKey_P1; p2 = PDKey_P2; break;
+	        case "CarKey": p1 = CarKey_P1; p2 = CarKey_P2; break;
+	        case "Meat": p1 = Meat_P1; p2 = Meat_P2; break;
+	        case "Remote": p1 = Remote_P1; p2 = Remote_P2; break;
+	        case "WheelCrank": p1 = WheelCrank_P1; p2 = WheelCrank_P2; break;
+	        case "RustyKey": p1 = RustyKey_P1; p2 = RustyKey_P2; break;
+	        case "MasterKey": p1 = MasterKey_P1; p2 = MasterKey_P2; break;
+	        case "Hammer": p1 = Hammer_P1; p2 = Hammer_P2; break;
+	        case "RedCog": p1 = CogRed_P1; p2 = CogRed_P2; break;
+	        case "OrangeCog": p1 = CogOrange_P1; p2 = CogOrange_P2; break;
+	        case "BirdSeed": p1 = BirdSeed_P1; p2 = BirdSeed_P2; break;
+	        case "Wrench": p1 = Wrench_P1; p2 = Wrench_P2; break;
+	        default: return;
+	    }
+	    int coffin = UnityEngine.Random.Range(1, 3);
+	    Transform spot = coffin == 1 ? p1 : p2;
+	    OM.NumberChoosen = coffin;
+	    (coffin == 1 ? NumberPad1 : NumberPad2).SetActive(true);
+	    other.gameObject.transform.position = spot.position;
+	    other.gameObject.transform.rotation = spot.rotation;
+	    PlacedItemInItsSpot = true;
+	}
+}
+
+===== Assets/Scripts/Assembly-CSharp/ExplodingCoffinItemManagement.cs (45 lignes) =====
+using UnityEngine;
+
+public partial class ExplodingCoffinItemManagement : MonoBehaviour
+{
+	public bool PlacedItemInItsSpot;
+	public Transform WinchHandle_P1;
+	public Transform RoboData_P1;
+	public Transform Pliers_P1;
+	public Transform SPKey_P1;
+	public Transform SafeKey_P1;
+	public Transform Melon_P1;
+	public Transform PDKey_P1;
+	public Transform CarKey_P1;
+	public Transform Meat_P1;
+	public Transform Wrench_P1;
+	public Transform Remote_P1;
+	public Transform WheelCrank_P1;
+	public Transform RustyKey_P1;
+	public Transform MasterKey_P1;
+	public Transform Hammer_P1;
+	public Transform CogRed_P1;
+	public Transform CogOrange_P1;
+	public Transform BirdSeed_P1;
+	public Transform WinchHandle_P2;
+	public Transform RoboData_P2;
+	public Transform Pliers_P2;
+	public Transform SPKey_P2;
+	public Transform SafeKey_P2;
+	public Transform Melon_P2;
+	public Transform PDKey_P2;
+	public Transform CarKey_P2;
+	public Transform Meat_P2;
+	public Transform Wrench_P2;
+	public Transform Remote_P2;
+	public Transform WheelCrank_P2;
+	public Transform RustyKey_P2;
+	public Transform MasterKey_P2;
+	public Transform Hammer_P2;
+	public Transform CogRed_P2;
+	public Transform CogOrange_P2;
+	public Transform BirdSeed_P2;
+	public GameObject NumberPad1;
+	public GameObject NumberPad2;
+	public ObjectsManager OM;
+}
+
+===== Assets/Scripts/Assembly-CSharp/Freezing.Ported.cs (82 lignes) =====
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using TMPro;
+using UnityEngine;
+using UnityEngine.AI;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+// Ported from Annotated-Pseudocode/Freezing.c (Granny Legacy, IL2CPP x64).
+public partial class Freezing
+{
+	private void Start() { ScEFF = GameObject.Find("ScreenEffects"); EnemyStuff = GameObject.Find("EnemyController"); }
+	private void Update() { ScEFF = GameObject.Find("ScreenEffects"); EnemyStuff = GameObject.Find("EnemyController"); }
+	// Freeze trap: armed once it lands on a floor, then freezes the first player or enemy stepping in it.
+	private void OnTriggerStay(Collider other)
+	{
+	    string tag = other.gameObject.tag;
+	    if ((tag == "golv" || tag == "grus" || tag == "Noice") && !Prepared)
+	    {
+	        Prepared = true;
+	        FreezeTrap.material.mainTexture = ReadyToFreeze;
+	        gameObject.layer = LayerMask.NameToLayer("Default");
+	    }
+	    if (!Prepared || Triggerd) return;
+	    var audio = GetComponent<AudioSource>();
+	    var ec = EnemyStuff ? EnemyStuff.GetComponent<EnemyController>() : null;
+	    if (tag == "Player")
+	    {
+	        var effects = ScEFF.GetComponent<ScreenEffects>();
+	        if (effects.Frozen) return;
+	        Fire(audio);
+	        gameObject.layer = LayerMask.NameToLayer("Item");
+	        effects.FrozePlayer();
+	        StartCoroutine(WaitRetagged());
+	        return;
+	    }
+	    if (tag == "spiderMom")
+	    {
+	        Fire(audio);
+	        var mom = other.GetComponent<AI_MomSpider>();
+	        if (!mom.IsHit) mom.HitMom();
+	    }
+	    else if (tag == "granny")
+	    {
+	        Fire(audio);
+	        var ai = ec.Granny.GetComponent<AI_Granny>();
+	        if (!ec.GrannyKilled && !ai.IsDying && !ai.CaughtPlayer) ai.FrozenEnemy();
+	    }
+	    else if (tag == "granpa" || other.name == "GranpaParent")
+	    {
+	        Fire(audio);
+	        var ai = ec.Grandpa.GetComponent<AI_Grandpa>();
+	        if (!ec.GrandpaKilled && !ai.IsDying && !ai.CaughtPlayer) ai.FrozenEnemy();
+	    }
+	    else if (tag == "mom")
+	    {
+	        if (ec.MomKilled) return;
+	        Fire(audio);
+	        ec.MomFroze();
+	    }
+	    else return;
+	    gameObject.layer = LayerMask.NameToLayer("Item");
+	    StartCoroutine(WaitRetagged());
+	}
+	private void Fire(AudioSource audio)
+	{
+	    Triggerd = true;
+	    FrozeEffect.Play();
+	    audio.Play();
+	    FreezeTrap.material.mainTexture = OldText;
+	}
+	// The used trap can be picked up again 5 seconds later.
+	private IEnumerator WaitRetagged()
+	{
+	    Destroy(gameObject.GetComponent<ItemSeedData>());
+	    yield return new WaitForSeconds(5);
+	    gameObject.AddComponent<ItemSeedData>();
+	    var data = gameObject.GetComponent<ItemSeedData>();
+	    if (data) data.itemName = "FreezeTrap";
+	}
+}
+
+===== Assets/Scripts/Assembly-CSharp/GasExplosion.Ported.cs (85 lignes) =====
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using TMPro;
+using UnityEngine;
+using UnityEngine.AI;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+// Ported from Annotated-Pseudocode/GasExplosion.c (Granny Legacy, IL2CPP x64).
+public partial class GasExplosion
+{
+	public GasExplosion() { RadiusImpact = 20; PushImpact = 15; CanKillPlayer = true; }
+	// The gas can explosion: kills or knocks out everything in range, frees planks and spiders, and pushes rigidbodies.
+	private void Start()
+	{
+	    CM = GameObject.Find("CrowParent");
+	    PlayerStatus = GameObject.Find("PlayerManage");
+	    var ecObject = GameObject.Find("EnemyController");
+	    foreach (var hit in Physics.OverlapSphere(transform.position, RadiusImpact))
+	    {
+	        string tag = hit.tag;
+	        var go = hit.gameObject;
+	        if (tag == "spiderMom")
+	        {
+	            var mom = hit.GetComponent<AI_MomSpider>();
+	            if (mom != null) { Debug.Log("Mom pls works yastk"); mom.HitMom(); }
+	        }
+	        var ec = ecObject ? ecObject.GetComponent<EnemyController>() : null;
+	        if (tag == "granny")
+	        {
+	            if (!ec) return;
+	            var ai = ec.Granny ? ec.Granny.GetComponent<AI_Granny>() : null;
+	            if (!ec.GrannyKilled) { if (!ai) return; if (!ai.CaughtPlayer) ec.GrannyDeathS(); }
+	        }
+	        if (tag == "granpa")
+	        {
+	            if (!ec) return;
+	            var ai = ec.Grandpa ? ec.Grandpa.GetComponent<AI_Grandpa>() : null;
+	            if (!ec.GrandpaKilled) { if (!ai) return; if (!ai.CaughtPlayer) ec.GrandpaDeathS(); }
+	        }
+	        var col = hit.GetComponent<Collider>();
+	        if (!col) return;
+	        if (col.name == "SpiderAtticParent") { var spider = col.GetComponent<AtticSpider>(); if (!spider) return; spider.Dies(); }
+	        if (col.name == "CrowNest" || col.name == "CrowEat") { var crow = CM.GetComponent<CrowManage>(); if (!crow) return; crow.KillAssBird(); }
+	        if (tag == "Santa")
+	        {
+	            var lf = GameObject.Find("LittleSanta").GetComponent<LittleFucker>();
+	            if (!lf) return;
+	            if (!lf.Hurt) lf.KnockedOut();
+	        }
+	        var body = hit.GetComponent<Rigidbody>();
+	        if (CanKillPlayer && tag == "Player")
+	        {
+	            var status = PlayerStatus.GetComponent<PlayerStatus>();
+	            if (!status) return;
+	            status.NormalDeath();
+	        }
+	        if (tag == "granpasoffa")
+	        {
+	            if (!ec) return;
+	            var ai = ec.Grandpa ? ec.Grandpa.GetComponent<AI_Grandpa>() : null;
+	            if (!ec.GrandpaKilled) { if (!ai) return; if (!ai.CaughtPlayer) ec.GrandpaDeathSBed(); }
+	        }
+	        if (tag == "mom") { if (!ec) return; if (!ec.MomKilled) ec.MomShoot(); }
+	        if (go.name == "PlankAttic" || go.name == "PlankaOH")
+	        {
+	            var plank = col.GetComponent<Rigidbody>();
+	            if (!plank) return;
+	            plank.isKinematic = false;
+	            go.AddComponent<ItemSeedData>();
+	            var data = hit.GetComponent<ItemSeedData>();
+	            if (!data) return;
+	            data.itemName = "Plank";
+	            go.name = "PlankaKnocked";
+	            go.AddComponent<OutlineCheck>();
+	        }
+	        if (go.name == "Screwdriver") go.layer = LayerMask.NameToLayer("Item");
+	        if (go.name == "SpiderWall") { var wall = go.GetComponentInParent<SpiderWall>(); if (!wall) return; wall.DeathInitiates(); }
+	        if (hit.GetComponent<ScrewDart>()) hit.GetComponent<ScrewDart>().processKnocked();
+	        if (body != null) body.AddExplosionForce(PushImpact, transform.position, RadiusImpact, 1, ForceMode.Impulse);
+	    }
+	}
+	private void Update() { PlayerStatus = GameObject.Find("PlayerManage"); }
+}
+
+===== Assets/Scripts/Assembly-CSharp/ItemSetAsChild.Ported.cs (48 lignes) =====
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using TMPro;
+using UnityEngine;
+using UnityEngine.AI;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+// Ported from Annotated-Pseudocode/ItemSetAsChild.c (Granny Legacy, IL2CPP x64).
+public partial class ItemSetAsChild
+{
+	private void Start()
+	{
+		StartCoroutine(SetItOff());
+	}
+
+	private IEnumerator SetItOff()
+	{
+		yield return new WaitForSeconds(5f);
+		PlacedItemIn = true;
+		if (CodeOnly)
+		{
+			Anim.Play(CloseDoor.name);
+		}
+	}
+
+	private void OnTriggerEnter(Collider other)
+	{
+		if (PlacedItemIn || other.gameObject.layer != LayerMask.NameToLayer("Item"))
+		{
+			return;
+		}
+		if (!CodeOnly)
+		{
+			PlacedItemIn = true;
+			other.transform.SetParent(transform);
+			return;
+		}
+		ItemSeedData item = other.gameObject.GetComponent<ItemSeedData>();
+		if (item != null && item.itemName == "Code")
+		{
+			PlacedItemIn = true;
+			other.transform.SetParent(Anim.gameObject.transform);
+			Anim.Play(CloseDoor.name);
+		}
+	}
+}
+
+===== Assets/Scripts/Assembly-CSharp/ItemSetDrawer.Ported.cs (53 lignes) =====
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using TMPro;
+using UnityEngine;
+using UnityEngine.AI;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+// Ported from Annotated-Pseudocode/ItemSetDrawer.c (Granny Legacy, IL2CPP x64).
+public partial class ItemSetDrawer
+{
+	private void Start() { StartCoroutine(SetItOff()); }
+	// The drawer only takes an item in the first 5 seconds, then closes.
+	private IEnumerator SetItOff()
+	{
+	    yield return new WaitForSeconds(5);
+	    PlacedItemIn = true;
+	    Anim.Play(CloseDoor.name);
+	}
+	// Item numbers (ItemSpawn.CountItem) of the items Slendrina can hide in her drawer store.
+	private static readonly Dictionary<string, float> StoreItems = new Dictionary<string, float> {
+	    { "MasterKey", 16 }, { "CarKey", 9 }, { "RedCog", 17 }, { "OrangeCog", 18 }, { "RoboData", 25 }, { "PDKey", 15 },
+	    { "SafeKey", 27 }, { "Pliers", 2 }, { "WPKey", 45 }, { "PlayKey", 23 }, { "Shotgun_Trigger", 31 }, { "SparkPlug", 34 },
+	    { "Meat", 19 }, { "Wrench", 51 }, { "Remote", 24 }, { "RustyKey", 26 }, { "WheelCrank", 49 }, { "SPKey", 35 } };
+	// An item dropped in: normally it stays in the drawer; with Slendrina in a seeded run it is moved to her item store instead
+	// (any other item is destroyed).
+	private void OnTriggerEnter(Collider other)
+	{
+	    if (PlacedItemIn || other.gameObject.layer != LayerMask.NameToLayer("Item")) return;
+	    if (PlayerPrefs.GetInt("SlendrinaEnemy") == 1 && PlayerPrefs.GetInt("FlashL") == 1)
+	    {
+	        var data = other.gameObject.GetComponent<ItemSeedData>();
+	        float count;
+	        if (StoreItems.TryGetValue(data.itemName, out count))
+	        {
+	            var copy = Instantiate(Item, SlendrinaItemsStore.transform.position, SlendrinaItemsStore.transform.rotation);
+	            var spawn = copy.GetComponent<ItemSpawn>();
+	            spawn.CountItem = count;
+	            spawn.DropForceItem = 0;
+	            copy.transform.parent = SlendrinaItemsStore.transform;
+	        }
+	        PlacedItemIn = true;
+	        Destroy(other.gameObject);
+	    }
+	    else
+	    {
+	        PlacedItemIn = true;
+	        other.transform.SetParent(transform, true);
+	    }
+	    Anim.Play(CloseDoor.name);
+	}
+}
+
+===== Assets/Scripts/Assembly-CSharp/MelonContainItem.Ported.cs (43 lignes) =====
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using TMPro;
+using UnityEngine;
+using UnityEngine.AI;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+// Ported from Annotated-Pseudocode/MelonContainItem.c (Granny Legacy, IL2CPP x64).
+public partial class MelonContainItem
+{
+	private void Start() { StartCoroutine(StopPlacedItemLogic()); }
+	// Items only count as hidden in the melon when dropped in during the first 6 seconds after it was placed.
+	private IEnumerator StopPlacedItemLogic() { yield return new WaitForSeconds(6); PlacedItemIn = true; }
+	// An item dropped into the melon is held inside it at that item's spot.
+	private void OnTriggerEnter(Collider other)
+	{
+	    if (PlacedItemIn || other.gameObject.layer != LayerMask.NameToLayer("Item")) return;
+	    PlacedItemIn = true;
+	    other.gameObject.transform.parent = MelonDropPoint;
+	    other.gameObject.GetComponent<Rigidbody>().isKinematic = false;
+	    var data = other.gameObject.GetComponent<ItemSeedData>();
+	    if (!data) return;
+	    Transform spot;
+	    switch (data.itemName)
+	    {
+	        case "CarKey": spot = CarKey; break;
+	        case "CabinetKey": spot = ECKey; break;
+	        case "PDKey": spot = PDKey; break;
+	        case "MasterKey": spot = MasKey; break;
+	        case "RedCog": case "OrangeCog": spot = Cog; break;
+	        case "PlayKey": spot = PlayHouse; break;
+	        case "Remote": spot = Remote; break;
+	        case "RustyKey": spot = RustyKey; break;
+	        case "SparkPlug": spot = SparkPlug; break;
+	        case "WPKey": spot = WPKey; break;
+	        default: return;
+	    }
+	    other.gameObject.transform.position = spot.position;
+	    other.gameObject.transform.rotation = spot.rotation;
+	}
+}
+
+===== Assets/Scripts/Assembly-CSharp/ObjectsManager.Ported.cs (128 lignes) =====
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using TMPro;
+using UnityEngine;
+using UnityEngine.AI;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+// Ported from Annotated-Pseudocode/ObjectsManager.c (Granny Legacy, IL2CPP x64).
+public partial class ObjectsManager
+{
+	private static void SetAll(GameObject[] objects, bool on) { foreach (var o in objects) o.SetActive(on); }
+	private void ToHouse(Transform t) { t.position = SetVaseToHousePos.position; }
+	private static void PlaceAt(GameObject go, Transform at) { go.transform.position = at.position; go.transform.rotation = at.rotation; }
+	private void Start()
+	{
+	    if (PlayerPrefs.GetInt("Extras") == 0)
+	    {
+	        OmGiStuff.SetActive(false);
+	        int version = PlayerPrefs.GetInt("CURVERSION");
+	        bool flash = PlayerPrefs.GetInt("FlashL") == 1;
+	        if (version == 8)
+	        {
+	            AllItemsMelon.SetActive(false); BatterysCodes.SetActive(false); MainItems.SetActive(true);
+	            if (flash) { SeedStuff.SetActive(true); Seed_Main.SetActive(true); }
+	        }
+	        else if (version >= 0 && version <= 7)
+	        {
+	            // Older game versions (CURVERSION 0-7 = 1.0-1.7). "FlashL" runs use the seeded item layout of
+	            // that version and switch off every object added after it; otherwise the old/first layout is shown.
+	            if (flash)
+	            {
+	                SeedStuff.SetActive(true);
+	                new[] { Seed_10, Seed_11, Seed_12, Seed_13, Seed_14, Seed_15, Seed_16, Seed_17 }[version].SetActive(true);
+	                BatterysCodes.SetActive(false); AllItemsMelon.SetActive(false); MainItems.SetActive(true);
+	                var newer = new[] { DisableOneZeroObjects, DisableOneOneObjects, DisableOneTwoObjects, DisableOneThreeObjects,
+	                    DisableOneFourObjects, DisableOneFiveObjects, DisableOneSixObjects, DisableOneSevenObjects };
+	                for (int v = 7; v >= version; v--) SetAll(newer[v], false);
+	            }
+	            else
+	            {
+	                if (version == 0) FirstVer.SetActive(true);
+	                else OldVer.SetActive(true);
+	                // Non-seeded runs only: item spots that did not exist yet in that version are moved into the house
+	                // (vases) or to their old places. Seeded runs keep them where the seed layout expects them.
+	                if (version <= 4) PlaceAt(PaintingBedroom, PaintingBedroomRepos);
+	                if (version <= 2) ObjResetPoint.position = ObjectResetPointOld.position;
+	                if (version == 0) ToHouse(CellarVasePos);
+	                if (version <= 1) PicturePos_3.transform.position = SetPic3ToSpotPos.position;
+	                if (version <= 2) { PicturePos_4_1.transform.position = SetPic4ToSpotPos.position; PicturePos_4_2.transform.position = SetPic4ToSpotPos.position; }
+	                if (version <= 4) { ToHouse(AtticVasePos1); ToHouse(AtticVasePos2); }
+	                if (version <= 6) { ToHouse(SewerVasePos1); ToHouse(SewerVasePos2); ToHouse(SewerVasePos3); }
+	                ToHouse(SpiderCellarVasePos);
+	                if (version <= 2) ToHouse(BackyardVasePos);
+	            }
+	        }
+	        ElectricCoil.SetActive(false);
+	    }
+	    else
+	    {
+	        SetAll(ExtrasItems, true);
+	        MainItems.SetActive(true); AllItemsMelon.SetActive(false); BatterysCodes.SetActive(false);
+	        AreaCover.SetActive(false); AreaCoverSubBasement.SetActive(false);
+	        if (PlayerPrefs.GetInt("FlashL") == 1) { SeedStuff.SetActive(true); Seed_Extra.SetActive(true); }
+	    }
+	    AmmoThere.SetActive(true);
+	    int diff = PlayerPrefs.GetInt("Diff");
+	    if (diff == 0 || diff == 1)
+	    {
+	        // Teddy bear pieces (easy difficulties only).
+	        Pieces.SetActive(true);
+	        int a = UnityEngine.Random.Range(0, TB1_POSES.Length), b = UnityEngine.Random.Range(0, TB2_POSES.Length);
+	        int c = UnityEngine.Random.Range(0, TB3_POSES.Length), d = UnityEngine.Random.Range(0, TB4_POSES.Length);
+	        PlaceAt(TB1, TB1_POSES[a]); PlaceAt(TB2, TB2_POSES[b]); PlaceAt(TB3, TB3_POSES[c]); PlaceAt(TB4, TB4_POSES[d]);
+	    }
+	    int grandpa = PlayerPrefs.GetInt("Grandpa");
+	    if (grandpa == 1 || grandpa == 2)
+	    {
+	        GrandpaVase.SetActive(true);
+	        GrandpaVase.transform.position = VasePositionsGrandpa[UnityEngine.Random.Range(0, VasePositionsGrandpa.Length)].position;
+	    }
+	    // PresetChoosin: 0 = cycle through presets (saved "Preset" is the next one), 1 = random, 2-6 = preset 1-5.
+	    int choosing = PlayerPrefs.GetInt("PresetChoosin");
+	    int preset = -1;
+	    GameObject fifthFirst = Preset1First;
+	    if (choosing == 0) preset = PlayerPrefs.GetInt("Preset");
+	    else if (choosing == 1) { preset = UnityEngine.Random.Range(0, 5); fifthFirst = Preset4First; }
+	    else if (choosing >= 2 && choosing <= 6) preset = choosing - 2;
+	    switch (preset)
+	    {
+	        case 0: ApplyPreset(BatteryPL1, CodePL1, GuillotinePL1, 1, Preset1First, Preset1O, 0); break;
+	        case 1: ApplyPreset(BatteryPL2, CodePL2, GuillotinePL2, 2, Preset2First, Preset2O, 1); break;
+	        case 2: ApplyPreset(BatteryPL3, CodePL3, GuillotinePL3, 3, Preset3First, Preset3O, 2); break;
+	        case 3: ApplyPreset(BatteryPL4, CodePL4, GuillotinePL4, 4, Preset4First, Preset4O, 3); break;
+	        case 4: ApplyPreset(BatteryPL5, CodePL5, GuillotinePL5, 0, fifthFirst, Preset5O, 4); break;
+	    }
+	    int pad = UnityEngine.Random.Range(0, PositionsNumberPad.Length);
+	    PlaceAt(NumberPad1, PositionsNumberPad[pad]);
+	    PlaceAt(NumberPad2, PositionsNumberPad[pad]);
+	    int rat = UnityEngine.Random.Range(0, 2);
+	    if (rat == 0) RemoteRatHang1.TheOne = true; else if (rat == 1) RemoteRatHang2.TheOne = true;
+	    if (PlayerPrefs.GetInt("GrannyWP") == 1 && PlayerPrefs.GetInt("Granny") == 1) CrossbowOnly.SetActive(false);
+	    if (PlayerPrefs.GetInt("GrannyWP") == 2 && PlayerPrefs.GetInt("Granny") == 1) Spray.SetActive(false);
+	}
+	private void ApplyPreset(GameObject battery, GameObject code, GameObject guillotine, int next, GameObject first, GameObject layout, float current)
+	{
+	    battery.SetActive(true); code.SetActive(true); guillotine.SetActive(true);
+	    PlayerPrefs.SetInt("Preset", next);
+	    PlayerPrefs.Save();
+	    first.SetActive(true); layout.SetActive(true);
+	    PresetChoosenCurrent = current;
+	}
+	// Versions 1.3/1.4 without a seed: the cutting pliers only exist in preset 2, and preset 4 uses the 1.4 weapon key.
+	private void Update()
+	{
+	    int version = PlayerPrefs.GetInt("CURVERSION");
+	    if ((version != 4 && version != 3) || PlayerPrefs.GetInt("FlashL") != 0) return;
+	    if (CuttingPliersP2Old != null) CuttingPliersP2Old.SetActive(PresetChoosenCurrent == 1);
+	    if (PresetChoosenCurrent == 3 && WeaponKeyP4OneFour != null) SwitchOneFourVersion();
+	}
+	public void SwitchOneFourVersion()
+	{
+	    GuillotinePL4.SetActive(false);
+	    WeaponKeyP4OneFour.SetActive(true);
+	    WPKeyFourCompartment.SetActive(false);
+	}
+}
+
+===== Assets/Scripts/Assembly-CSharp/ObjectsManager.cs (105 lignes) =====
+using UnityEngine;
+
+public partial class ObjectsManager : MonoBehaviour
+{
+	public GameObject AreaCover;
+	public GameObject AreaCoverSubBasement;
+	public GameObject ElectricCoil;
+	public GameObject OmGiStuff;
+	public GameObject[] ExtrasItems;
+	public GameObject Preset1O;
+	public GameObject Preset2O;
+	public GameObject Preset3O;
+	public GameObject Preset4O;
+	public GameObject Preset5O;
+	public GameObject Preset1First;
+	public GameObject Preset2First;
+	public GameObject Preset3First;
+	public GameObject Preset4First;
+	public GameObject BatteryPL1;
+	public GameObject BatteryPL2;
+	public GameObject BatteryPL3;
+	public GameObject BatteryPL4;
+	public GameObject BatteryPL5;
+	public GameObject GuillotinePL1;
+	public GameObject GuillotinePL2;
+	public GameObject GuillotinePL3;
+	public GameObject GuillotinePL4;
+	public GameObject GuillotinePL5;
+	public GameObject AllItemsMelon;
+	public GameObject BatterysCodes;
+	public GameObject MainItems;
+	public GameObject CodePL1;
+	public GameObject CodePL2;
+	public GameObject CodePL3;
+	public GameObject CodePL4;
+	public GameObject CodePL5;
+	public GameObject NumberPad1;
+	public GameObject NumberPad2;
+	public Transform[] PositionsNumberPad;
+	public GameObject PaintingBedroom;
+	public Transform PaintingBedroomRepos;
+	public Transform ObjectResetPointOld;
+	public Transform ObjResetPoint;
+	public float NumberChoosen;
+	public GameObject GrandpaVase;
+	public Transform[] VasePositionsGrandpa;
+	public GameObject Crossbow;
+	public GameObject CrossbowOnly;
+	public GameObject PTrap;
+	public GameObject FTrap;
+	public Transform[] SpawnsPoison;
+	public GameObject AmmoThere;
+	public GameObject TB1;
+	public GameObject TB2;
+	public GameObject TB3;
+	public GameObject TB4;
+	public Transform[] TB1_POSES;
+	public Transform[] TB2_POSES;
+	public Transform[] TB3_POSES;
+	public Transform[] TB4_POSES;
+	public GameObject Pieces;
+	public GameObject FirstVer;
+	public GameObject OldVer;
+	public GameObject WeaponKeyP4OneFour;
+	public GameObject CuttingPliersP2Old;
+	public GameObject WPKeyFourCompartment;
+	public float PresetChoosenCurrent;
+	public Transform SetPic3ToSpotPos;
+	public Transform SetPic4ToSpotPos;
+	public Transform PicturePos_3;
+	public Transform PicturePos_4_1;
+	public Transform PicturePos_4_2;
+	public Transform SetVaseToHousePos;
+	public Transform SpiderCellarVasePos;
+	public Transform SewerVasePos1;
+	public Transform SewerVasePos2;
+	public Transform SewerVasePos3;
+	public Transform AtticVasePos1;
+	public Transform AtticVasePos2;
+	public Transform BackyardVasePos;
+	public Transform CellarVasePos;
+	public GameObject Seed_Main;
+	public GameObject Seed_Extra;
+	public GameObject Seed_17;
+	public GameObject Seed_16;
+	public GameObject Seed_15;
+	public GameObject Seed_14;
+	public GameObject Seed_13;
+	public GameObject Seed_12;
+	public GameObject Seed_11;
+	public GameObject Seed_10;
+	public GameObject SeedStuff;
+	public GameObject[] DisableOneSevenObjects;
+	public GameObject[] DisableOneSixObjects;
+	public GameObject[] DisableOneFiveObjects;
+	public GameObject[] DisableOneFourObjects;
+	public GameObject[] DisableOneThreeObjects;
+	public GameObject[] DisableOneTwoObjects;
+	public GameObject[] DisableOneOneObjects;
+	public GameObject[] DisableOneZeroObjects;
+	public Transform PtrapSafe;
+	public RemoteRat RemoteRatHang1;
+	public RemoteRat RemoteRatHang2;
+	public GameObject Spray;
+}
+
+===== Assets/Scripts/Assembly-CSharp/PickRay.Ported.cs (2654 lignes) =====
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using TMPro;
+using UnityEngine;
+using UnityEngine.AI;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+// Ported from Annotated-Pseudocode/PickRay.c (Granny Legacy, IL2CPP x64).
+public partial class PickRay
+{
+	    private void ShowNeedText(string text)
+	    {
+	        StopSetOfTexts();
+	        if (T_NeedShit != null)
+	        {
+	            T_NeedShit.SetActive(true);
+	            var tm = T_NeedShit.GetComponent<TextManager>();
+	            if (tm != null) tm.Add();
+	            var tmp = T_NeedShit.GetComponent<TMP_Text>();
+	            if (tmp != null) tmp.text = text;
+	        }
+	    }
+
+	    public void HandleButtonClick()
+	    {
+	        buttonClicked = true;
+	    }
+
+	    private void HandleButtonClick1()
+	    {
+	        buttonClicked2 = true;
+	    }
+
+	    public void StopSetOfTexts()
+	    {
+	        if (T_NeedShit != null)
+	        {
+	            var tm = T_NeedShit.GetComponent<TextManager>();
+	            if (tm != null) tm.Stop();
+	        }
+	    }
+
+	    public void TurnOffItemTexts()
+	    {
+	        if (RotateWinchButton != null) RotateWinchButton.SetActive(false);
+	        if (T_HighlightItem != null) T_HighlightItem.SetActive(false);
+	    }
+
+	    public void DeathAction()
+	    {
+	        CheckItemDropping();
+	        if (T_NeedShit != null)
+	        {
+	            var tm = T_NeedShit.GetComponent<TextManager>();
+	            if (tm != null) tm.Stop();
+	        }
+	        if (RotateWinchButton != null) RotateWinchButton.SetActive(false);
+	        if (T_HighlightItem != null) T_HighlightItem.SetActive(false);
+	        if (ShootCB1 != null) ShootCB1.SetActive(false);
+	        if (ShootB1 != null) ShootB1.SetActive(false);
+	        if (ShootB2 != null) ShootB2.SetActive(false);
+	        if (UseB != null) UseB.SetActive(false);
+	    }
+
+	    public void PickShotgun()
+	    {
+	        if (MoreAmmo1 != null) MoreAmmo1.SetActive(true);
+	        var audio = GetComponent<AudioSource>();
+	        if (!LoadedGun)
+	        {
+	            if (audio != null && LoadGun != null) audio.PlayOneShot(LoadGun);
+	            if (H_SG != null)
+	            {
+	                var anim = H_SG.GetComponentInChildren<Animation>();
+	                if (anim != null) anim.Play("OpenEmpty");
+	            }
+	        }
+	        else
+	        {
+	            if (audio != null && LoadPrepareGun != null) audio.PlayOneShot(LoadPrepareGun);
+	            if (H_SG != null)
+	            {
+	                var anim = H_SG.GetComponentInChildren<Animation>();
+	                if (anim != null) anim.Play("Load");
+	            }
+	        }
+	    }
+
+	    public void PickShooty()
+	    {
+	        if (MoreAmmo1 != null) MoreAmmo1.SetActive(true);
+	        if (MoreAmmo2 != null) MoreAmmo2.SetActive(true);
+	        if (AmmoAmount == 0f)
+	        {
+	            if (H_DSH != null)
+	            {
+	                var anim = H_DSH.GetComponent<Animation>();
+	                if (anim != null)
+	                {
+	                    anim.Stop();
+	                    anim.CrossFade("PickUpShootyEmpty");
+	                }
+	            }
+	        }
+	        else if (AmmoAmount == 1f || AmmoAmount == 2f)
+	        {
+	            if (H_DSH != null)
+	            {
+	                var anim = H_DSH.GetComponent<Animation>();
+	                if (anim != null)
+	                {
+	                    anim.Stop();
+	                    anim.CrossFade("PickUpShooty");
+	                }
+	            }
+	        }
+	    }
+
+	    public void PickBaton()
+	    {
+	        buttonClicked = false;
+	        CheckItemDropping();
+	        TurnOffItemTexts();
+	        if (H_BATON != null) H_BATON.SetActive(true);
+	        if (Drop1 != null) Drop1.SetActive(true);
+	        if (Ring != null) Ring.SetActive(false);
+	        var audio = GetComponent<AudioSource>();
+	        if (audio != null && PickUp != null)
+	        {
+	            audio.PlayOneShot(PickUp);
+	        }
+	    }
+
+	    public void FellObjectBackyard()
+	    {
+	        if (T_NeedShit == null) return;
+	        var tm = T_NeedShit.GetComponent<TextManager>();
+	        if (tm != null)
+	        {
+	            tm.Stop();
+	            T_NeedShit.SetActive(true);
+	            tm.Add();
+	            int curVer = PlayerPrefs.GetInt("CURVERSION");
+	            var tmp = T_NeedShit.GetComponent<TMP_Text>();
+	            if (tmp != null)
+	            {
+	                if (curVer == 0 || curVer == 1 || curVer == 2)
+	                {
+	                    tmp.text = "Item fell out of bounds. It has been teleported in a bedroom";
+	                }
+	                else
+	                {
+	                    tmp.text = "Item fell out of bounds. It has been teleported in the backyard";
+	                }
+	            }
+	        }
+	    }
+
+	    public void CheckItemDropping()
+	    {
+	        if (H_CR != null && H_CR.activeSelf)
+	        {
+	            H_CR.SetActive(false);
+	            if (IsCharged)
+	            {
+	                if (DropP != null && ItemDrop != null)
+	                {
+	                    GameObject dartObj = Instantiate(ItemDrop, DropP.position, DropP.rotation);
+	                    if (dartObj != null)
+	                    {
+	                        var isData = dartObj.GetComponent<ItemSpawn>();
+	                        if (isData != null)
+	                        {
+	                            isData.CountItem = 37f;
+	                        }
+	                    }
+	                }
+	                IsCharged = false;
+	                if (DartHasEnergy)
+	                {
+	                    DartHasEnergy = false;
+	                }
+	            }
+	            buttonClicked2 = false;
+	            if (Drop1 != null) Drop1.SetActive(false);
+	            if (DropP != null && ItemDrop != null)
+	            {
+	                GameObject crossbowObj = Instantiate(ItemDrop, DropP.position, DropP.rotation);
+	                if (crossbowObj != null)
+	                {
+	                    var isData = crossbowObj.GetComponent<ItemSpawn>();
+	                    if (isData != null)
+	                    {
+	                        isData.CountItem = 1f;
+	                    }
+	                }
+	            }
+	            return;
+	        }
+
+	        if (H_DSH != null && H_DSH.activeSelf)
+	        {
+	            H_DSH.SetActive(false);
+	            buttonClicked2 = false;
+	            if (Drop1 != null) Drop1.SetActive(false);
+	            if (DropP != null && ItemDrop != null)
+	            {
+	                GameObject shootyObj = Instantiate(ItemDrop, DropP.position, DropP.rotation);
+	                if (shootyObj != null)
+	                {
+	                    var isData = shootyObj.GetComponent<ItemSpawn>();
+	                    if (isData != null)
+	                    {
+	                        isData.CountItem = 30f;
+	                        if (ShotgunHandMain != null)
+	                        {
+	                            ShotgunHandMain.localPosition = ShotgunHandMain_ZeroPos;
+	                            ShotgunHandMain.localEulerAngles = ShotgunHandMain_ZeroRot;
+	                        }
+	                        if (ShotgunHandPipes != null)
+	                        {
+	                            Vector3 curPipesRot = ShotgunHandPipes.localEulerAngles;
+	                            ShotgunHandPipes.localEulerAngles = new Vector3(9.6f, curPipesRot.y, curPipesRot.z);
+	                        }
+	                    }
+	                }
+	            }
+	            return;
+	        }
+
+	        if (H_FT != null && H_FT.activeSelf)
+	        {
+	            H_FT.SetActive(false);
+	            buttonClicked2 = false;
+	            if (Drop1 != null) Drop1.SetActive(false);
+	            if (DropPFreezeTrap != null && O_FT != null)
+	            {
+	                GameObject ftObj = Instantiate(O_FT, DropPFreezeTrap.position, DropPFreezeTrap.rotation);
+	                if (ftObj != null)
+	                {
+	                    var rb = ftObj.GetComponent<Rigidbody>();
+	                    if (rb != null)
+	                    {
+	                        rb.AddForce(Vector3.forward * DropForceItem, ForceMode.Impulse);
+	                    }
+	                }
+	            }
+	            return;
+	        }
+
+	        if (H_PTRAP != null && H_PTRAP.activeSelf)
+	        {
+	            H_PTRAP.SetActive(false);
+	            buttonClicked2 = false;
+	            if (Drop1 != null) Drop1.SetActive(false);
+	            if (DropPFreezeTrap != null && O_PTRAP != null)
+	            {
+	                GameObject ptObj = Instantiate(O_PTRAP, DropPFreezeTrap.position, DropPFreezeTrap.rotation);
+	                if (ptObj != null)
+	                {
+	                    var rb = ptObj.GetComponent<Rigidbody>();
+	                    if (rb != null)
+	                    {
+	                        rb.AddForce(Vector3.forward * DropForceItem, ForceMode.Impulse);
+	                    }
+	                }
+	            }
+	            return;
+	        }
+
+	        buttonClicked2 = false;
+	        if (Drop1 != null) Drop1.SetActive(false);
+	        if (Inventory != null)
+	        {
+	            Inventory.DropLogic();
+	        }
+	    }
+
+	    public void ShootGun1()
+	    {
+	        if (RayShoot2 == null) return;
+	        Vector3 dir = RayShoot2.TransformDirection(Vector3.forward);
+	        if (ShootHead != null) ShootHead.Play("shootGun");
+	        if (MuzzleFront != null && DropP != null) Instantiate(MuzzleFront, DropP.position, DropP.rotation);
+	        if (Noisy1 != null && Player != null) Instantiate(Noisy1, Player.transform.position, Player.transform.rotation);
+	        if (Noisy2 != null && Player != null) Instantiate(Noisy2, Player.transform.position, Player.transform.rotation);
+
+	        if (!Physics.Raycast(RayShoot2.position, dir, out RaycastHit hit, Gun2RayDistance, GunLayers))
+	        {
+	            return;
+	        }
+
+	        if (IsPOWER && ExplosionGas != null)
+	        {
+	            Instantiate(ExplosionGas, hit.point, hit.collider.transform.rotation);
+	        }
+
+	        string hitName = hit.collider.gameObject.name;
+	        string hitTag = hit.collider.gameObject.tag;
+
+	        if (hitName == "CandleStick" || hitName == "CandleStick2" || hitName == "CandleStickCellar")
+	        {
+	            var rb = hit.collider.GetComponent<Rigidbody>();
+	            if (rb != null) rb.isKinematic = false;
+	        }
+
+	        if (hitName == "WaterWheelMovable")
+	        {
+	            GameObject trigger = GameObject.Find("WaterWheelJumpscareTrigger");
+	            if (trigger != null)
+	            {
+	                var vtp = trigger.GetComponent<VentTriggerPush>();
+	                if (vtp != null) vtp.HitI();
+	            }
+	        }
+
+	        if (hitName == "Cowleg")
+	        {
+	            var cr = hit.collider.GetComponent<CowlegRuin>();
+	            if (cr != null) cr.RuinMeat();
+	        }
+
+	        if (hitName == "ShootableTargetCollider")
+	        {
+	            var sdh = hit.collider.GetComponent<StealDoorHit>();
+	            if (sdh != null) sdh.OpenIt();
+	        }
+
+	        if (hitName == "SpiderAtticParent")
+	        {
+	            var sp = hit.collider.GetComponent<AtticSpider>();
+	            if (sp != null) sp.Dies();
+	        }
+
+	        if (hitName == "RobotProtect")
+	        {
+	            var rob = hit.collider.GetComponent<AI_RobotEnemy>();
+	            if (rob != null) rob.KillRobot();
+	        }
+
+	        if (hitName == "PlankAttic" || hitName == "PlankaOH")
+	        {
+	            var rb = hit.collider.GetComponent<Rigidbody>();
+	            if (rb != null) rb.isKinematic = false;
+	            var seed = hit.collider.gameObject.AddComponent<ItemSeedData>();
+	            seed.itemName = "Plank";
+	            hit.collider.gameObject.name = "PlankaKnocked";
+	            hit.collider.gameObject.AddComponent<OutlineCheck>();
+	        }
+
+	        if (hitName == "SpiderAtticButtonClose")
+	        {
+	            var asb = hit.collider.GetComponent<AtticSpiderButton>();
+	            if (asb != null) asb.StopSpider();
+	        }
+
+	        if (hitName == "CameraBase")
+	        {
+	            var cs = hit.collider.GetComponent<CameraSmack>();
+	            if (cs != null) cs.SmackCam();
+	        }
+
+	        if (hitTag == "BearTrapActivated")
+	        {
+	            var btl = hit.collider.GetComponent<BearTrapLogic>();
+	            if (btl != null) btl.ShootGun();
+	        }
+
+	        if (hitName == "Rat1" || hitName == "Rat2")
+	        {
+	            var rat = hit.collider.GetComponent<RatEnemy>();
+	            if (rat != null) rat.WaitingTime = 120f;
+	        }
+
+	        if (hitName == "CrowNest" || hitName == "CrowEat")
+	        {
+	            if (CM != null) CM.KillAssBird();
+	        }
+
+	        if (hitTag == "mom")
+	        {
+	            if (EnemyControl != null && !EnemyControl.MomKilled)
+	            {
+	                EnemyControl.MomShoot();
+	            }
+	            if (BloodEffect != null) Instantiate(BloodEffect, hit.point, hit.transform.rotation);
+	        }
+
+	        if (hitTag == "bloodshootable")
+	        {
+	            if (BloodEffect != null) Instantiate(BloodEffect, hit.point, hit.transform.rotation);
+	        }
+
+	        if (hitTag == "spiderMom")
+	        {
+	            var mom = hit.collider.GetComponent<AI_MomSpider>();
+	            if (mom != null && !mom.IsHit)
+	            {
+	                mom.HitMom();
+	            }
+	            if (BloodEffect != null) Instantiate(BloodEffect, hit.point, hit.transform.rotation);
+	        }
+
+	        if (hitTag == "granpa")
+	        {
+	            var gp = EnemyControl != null && EnemyControl.Grandpa ? EnemyControl.Grandpa.GetComponent<AI_Grandpa>() : null;   // hit collider is a body part; the original asks EnemyController's Grandpa
+	            if (EnemyControl != null && !EnemyControl.GrandpaKilled)
+	            {
+	                if (gp != null && !gp.CaughtPlayer)
+	                {
+	                    EnemyControl.GrandpaDeathS();
+	                }
+	            }
+	            if (ImpactLord != null) Instantiate(ImpactLord, hit.point, hit.transform.rotation);
+	            if (BloodEffect != null) Instantiate(BloodEffect, hit.point, hit.transform.rotation);
+	        }
+
+	        if (hitTag == "granpasoffa")
+	        {
+	            var gp = EnemyControl != null && EnemyControl.Grandpa ? EnemyControl.Grandpa.GetComponent<AI_Grandpa>() : null;   // hit collider is a body part; the original asks EnemyController's Grandpa
+	            if (EnemyControl != null && !EnemyControl.GrandpaKilled)
+	            {
+	                if (gp != null && !gp.CaughtPlayer)
+	                {
+	                    EnemyControl.GrandpaDeathSBed();
+	                }
+	            }
+	            if (ImpactLord != null) Instantiate(ImpactLord, hit.point, hit.transform.rotation);
+	            if (BloodEffect != null) Instantiate(BloodEffect, hit.point, hit.transform.rotation);
+	        }
+
+	        if (hitTag == "granny")
+	        {
+	            var gr = EnemyControl != null && EnemyControl.Granny ? EnemyControl.Granny.GetComponent<AI_Granny>() : null;   // hit collider is a body part; the original asks EnemyController's Granny
+	            if (EnemyControl != null && !EnemyControl.GrannyKilled)
+	            {
+	                if (gr != null && !gr.CaughtPlayer)
+	                {
+	                    EnemyControl.GrannyDeathS();
+	                }
+	            }
+	            if (ImpactLord != null) Instantiate(ImpactLord, hit.point, hit.transform.rotation);
+	            if (BloodEffect != null) Instantiate(BloodEffect, hit.point, hit.transform.rotation);
+	        }
+
+	        var isd = hit.collider.gameObject.GetComponent<ItemSeedData>();
+	        if (isd != null)
+	        {
+	            if (isd.itemName == "Gas")
+	            {
+	                if (ExplosionGas != null) Instantiate(ExplosionGas, hit.collider.transform.position, hit.collider.transform.rotation);
+	                Destroy(hit.collider.gameObject);
+	            }
+	            else if (isd.itemName == "Melon")
+	            {
+	                if (MelonBlown != null)
+	                {
+	                    MelonBlown.transform.position = hit.collider.transform.position;
+	                    MelonBlown.transform.rotation = hit.collider.transform.rotation;
+	                    MelonBlown.SetActive(true);
+	                }
+	                Destroy(hit.collider.gameObject);
+	            }
+	        }
+
+	        if (hitTag == "Santa")
+	        {
+	            if (LF != null && !LF.Hurt)
+	            {
+	                LF.KnockedOut();
+	            }
+	        }
+
+	        if (hitName == "Screwdriver")
+	        {
+	            hit.collider.gameObject.layer = LayerMask.NameToLayer("Item");
+	        }
+
+	        if (hitName == "CanScrewDriver")
+	        {
+	            hit.collider.gameObject.layer = LayerMask.NameToLayer("Default");
+	            if (ScrewdriverStanding != null) ScrewdriverStanding.layer = LayerMask.NameToLayer("Item");
+	        }
+
+	        if (hitName == "RemoteControlRat")
+	        {
+	            var rr = hit.collider.gameObject.GetComponent<RemoteRat>();
+	            if (rr != null) rr.Impact();
+	        }
+
+	        if (hitName == "SpiderWall")
+	        {
+	            var sw = hit.collider.gameObject.GetComponentInParent<SpiderWall>();
+	            if (sw != null) sw.DeathInitiates();
+	        }
+
+	        var rbHit = hit.collider.GetComponent<Rigidbody>();
+	        if (rbHit != null)
+	        {
+	            rbHit.AddForce(dir * ImpactS1, ForceMode.Impulse);
+	        }
+	    }
+
+	    public void ShootGun2()
+	    {
+	        if (RayShoot2 == null) return;
+	        Vector3 dir = RayShoot2.TransformDirection(Vector3.forward);
+	        if (ShootHead != null) ShootHead.Play("shootGun");
+	        if (MuzzleFront != null && DropP != null) Instantiate(MuzzleFront, DropP.position, DropP.rotation);
+	        if (Noisy1 != null && Player != null) Instantiate(Noisy1, Player.transform.position, Player.transform.rotation);
+	        if (Noisy2 != null && Player != null) Instantiate(Noisy2, Player.transform.position, Player.transform.rotation);
+
+	        if (!Physics.Raycast(RayShoot2.position, dir, out RaycastHit hit, Gun2RayDistance, GunLayers))
+	        {
+	            return;
+	        }
+
+	        if (IsPOWER && ExplosionGas != null)
+	        {
+	            Instantiate(ExplosionGas, hit.point, hit.collider.transform.rotation);
+	        }
+
+	        if (ImpactSound != null)
+	        {
+	            AudioSource.PlayClipAtPoint(ImpactSound, hit.point);
+	        }
+
+	        string hitName = hit.collider.gameObject.name;
+	        string hitTag = hit.collider.gameObject.tag;
+
+	        if (hitName == "CandleStick" || hitName == "CandleStick2" || hitName == "CandleStickCellar")
+	        {
+	            var rb = hit.collider.GetComponent<Rigidbody>();
+	            if (rb != null) rb.isKinematic = false;
+	        }
+
+	        if (hitName == "WaterWheelMovable")
+	        {
+	            GameObject trigger = GameObject.Find("WaterWheelJumpscareTrigger");
+	            if (trigger != null)
+	            {
+	                var vtp = trigger.GetComponent<VentTriggerPush>();
+	                if (vtp != null) vtp.HitI();
+	            }
+	        }
+
+	        if (hitName == "Cowleg")
+	        {
+	            var cr = hit.collider.GetComponent<CowlegRuin>();
+	            if (cr != null) cr.RuinMeat();
+	        }
+
+	        if (hitName == "ShootableTargetCollider")
+	        {
+	            var sdh = hit.collider.GetComponent<StealDoorHit>();
+	            if (sdh != null) sdh.OpenIt();
+	        }
+
+	        if (hitTag == "BearTrapActivated")
+	        {
+	            var btl = hit.collider.GetComponent<BearTrapLogic>();
+	            if (btl != null) btl.ShootGun();
+	        }
+
+	        if (hitName == "Rat1" || hitName == "Rat2")
+	        {
+	            var rat = hit.collider.GetComponent<RatEnemy>();
+	            if (rat != null) rat.WaitingTime = 120f;
+	        }
+
+	        if (hitTag == "bloodshootable")
+	        {
+	            if (BloodEffect != null) Instantiate(BloodEffect, hit.point, hit.transform.rotation);
+	        }
+
+	        if (hitName == "SpiderAtticParent")
+	        {
+	            var sp = hit.collider.GetComponent<AtticSpider>();
+	            if (sp != null) sp.Dies();
+	        }
+
+	        if (hitName == "RobotProtect")
+	        {
+	            var rob = hit.collider.GetComponent<AI_RobotEnemy>();
+	            if (rob != null) rob.KillRobot();
+	        }
+
+	        if (hitName == "CrowNest" || hitName == "CrowEat")
+	        {
+	            if (CM != null) CM.KillAssBird();
+	        }
+
+	        if (hitName == "PlankAttic" || hitName == "PlankaOH")
+	        {
+	            var rb = hit.collider.GetComponent<Rigidbody>();
+	            if (rb != null) rb.isKinematic = false;
+	            var seed = hit.collider.gameObject.AddComponent<ItemSeedData>();
+	            seed.itemName = "Plank";
+	            hit.collider.gameObject.name = "PlankaKnocked";
+	            hit.collider.gameObject.AddComponent<OutlineCheck>();
+	        }
+
+	        if (hitName == "SpiderAtticButtonClose")
+	        {
+	            var asb = hit.collider.GetComponent<AtticSpiderButton>();
+	            if (asb != null) asb.StopSpider();
+	        }
+
+	        if (hitName == "CameraBase")
+	        {
+	            var cs = hit.collider.GetComponent<CameraSmack>();
+	            if (cs != null) cs.SmackCam();
+	        }
+
+	        if (hitTag == "spiderMom")
+	        {
+	            var mom = hit.collider.GetComponent<AI_MomSpider>();
+	            if (mom != null && !mom.IsHit)
+	            {
+	                mom.HitMom();
+	            }
+	            if (BloodEffect != null) Instantiate(BloodEffect, hit.point, hit.transform.rotation);
+	        }
+
+	        if (hitTag == "granpasoffa")
+	        {
+	            var gp = EnemyControl != null && EnemyControl.Grandpa ? EnemyControl.Grandpa.GetComponent<AI_Grandpa>() : null;   // hit collider is a body part; the original asks EnemyController's Grandpa
+	            if (EnemyControl != null && !EnemyControl.GrandpaKilled)
+	            {
+	                if (gp != null && !gp.CaughtPlayer)
+	                {
+	                    EnemyControl.GrandpaDeathSBed();
+	                }
+	            }
+	            if (ImpactLord != null) Instantiate(ImpactLord, hit.point, hit.transform.rotation);
+	            if (BloodEffect != null) Instantiate(BloodEffect, hit.point, hit.transform.rotation);
+	        }
+
+	        if (hitTag == "granpa")
+	        {
+	            var gp = EnemyControl != null && EnemyControl.Grandpa ? EnemyControl.Grandpa.GetComponent<AI_Grandpa>() : null;   // hit collider is a body part; the original asks EnemyController's Grandpa
+	            if (EnemyControl != null && !EnemyControl.GrandpaKilled)
+	            {
+	                if (gp != null && !gp.CaughtPlayer)
+	                {
+	                    EnemyControl.GrandpaDeathS();
+	                }
+	            }
+	            if (ImpactLord != null) Instantiate(ImpactLord, hit.point, hit.transform.rotation);
+	            if (BloodEffect != null) Instantiate(BloodEffect, hit.point, hit.transform.rotation);
+	        }
+
+	        if (hitTag == "granny")
+	        {
+	            var gr = EnemyControl != null && EnemyControl.Granny ? EnemyControl.Granny.GetComponent<AI_Granny>() : null;   // hit collider is a body part; the original asks EnemyController's Granny
+	            if (EnemyControl != null && !EnemyControl.GrannyKilled)
+	            {
+	                if (gr != null && !gr.CaughtPlayer)
+	                {
+	                    EnemyControl.GrannyDeathS();
+	                }
+	            }
+	            if (ImpactLord != null) Instantiate(ImpactLord, hit.point, hit.transform.rotation);
+	            if (BloodEffect != null) Instantiate(BloodEffect, hit.point, hit.transform.rotation);
+	        }
+
+	        if (hitTag == "Santa")
+	        {
+	            if (LF != null && !LF.Hurt)
+	            {
+	                LF.KnockedOut();
+	            }
+	        }
+
+	        if (hitName == "Screwdriver")
+	        {
+	            hit.collider.gameObject.layer = LayerMask.NameToLayer("Item");
+	        }
+
+	        if (hitName == "CanScrewDriver")
+	        {
+	            hit.collider.gameObject.layer = LayerMask.NameToLayer("Default");
+	            if (ScrewdriverStanding != null) ScrewdriverStanding.layer = LayerMask.NameToLayer("Item");
+	        }
+
+	        if (hitTag == "mom")
+	        {
+	            if (EnemyControl != null && !EnemyControl.MomKilled)
+	            {
+	                EnemyControl.MomShoot();
+	            }
+	            if (BloodEffect != null) Instantiate(BloodEffect, hit.point, hit.transform.rotation);
+	        }
+
+	        var isd = hit.collider.gameObject.GetComponent<ItemSeedData>();
+	        if (isd != null)
+	        {
+	            if (isd.itemName == "Gas")
+	            {
+	                if (ExplosionGas != null) Instantiate(ExplosionGas, hit.collider.transform.position, hit.collider.transform.rotation);
+	                Destroy(hit.collider.gameObject);
+	            }
+	            else if (isd.itemName == "Melon")
+	            {
+	                if (MelonBlown != null)
+	                {
+	                    MelonBlown.transform.position = hit.collider.transform.position;
+	                    MelonBlown.transform.rotation = hit.collider.transform.rotation;
+	                    MelonBlown.SetActive(true);
+	                }
+	                Destroy(hit.collider.gameObject);
+	            }
+	        }
+
+	        if (hitName == "RemoteControlRat")
+	        {
+	            var rr = hit.collider.gameObject.GetComponent<RemoteRat>();
+	            if (rr != null) rr.Impact();
+	        }
+
+	        if (hitName == "SpiderWall")
+	        {
+	            var sw = hit.collider.gameObject.GetComponentInParent<SpiderWall>();
+	            if (sw != null) sw.DeathInitiates();
+	        }
+
+	        var rbHit = hit.collider.GetComponent<Rigidbody>();
+	        if (rbHit != null)
+	        {
+	            rbHit.AddForce(dir * ImpactS2, ForceMode.Impulse);
+	        }
+	    }
+
+	    private void Update()
+	    {
+	        if (AmmoAmount == 0f)
+	        {
+	            if (AmmoUI1 != null) AmmoUI1.SetActive(false);
+	            if (AmmoUI2 != null) AmmoUI2.SetActive(false);
+	        }
+	        else if (AmmoAmount == 1f)
+	        {
+	            if (AmmoUI1 != null) AmmoUI1.SetActive(true);
+	            if (AmmoUI2 != null) AmmoUI2.SetActive(false);
+	        }
+	        else if (AmmoAmount == 2f)
+	        {
+	            if (AmmoUI1 != null) AmmoUI1.SetActive(true);
+	            if (AmmoUI2 != null) AmmoUI2.SetActive(true);
+	        }
+
+	        if (!IsCharged)
+	        {
+	            if (H_TD != null) H_TD.SetActive(false);
+	            if (UnchargedCrossbow != null) UnchargedCrossbow.SetActive(true);
+	            if (ChargedCrossbow != null) ChargedCrossbow.SetActive(false);
+	        }
+	        else
+	        {
+	            if (UnchargedCrossbow != null) UnchargedCrossbow.SetActive(false);
+	            if (ChargedCrossbow != null) ChargedCrossbow.SetActive(true);
+	            if (H_TD != null) H_TD.SetActive(true);
+	        }
+
+	        FallingHolder fh = null;
+	        if (Player != null) fh = Player.GetComponent<FallingHolder>();
+
+	        if (H_CR != null && H_CR.activeSelf && !Paused.IsPaused && (PlayerStatus == null || !PlayerStatus.IsJumpscared))
+	        {
+	            if (IsCharged)
+	            {
+	       
+... (coupe, fichiers suivants omis)

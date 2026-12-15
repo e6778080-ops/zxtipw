@@ -1,0 +1,619 @@
+Assets/1_Scenes/EndScene.unity:920: m_Name: EventSystem
+Assets/1_Scenes/Menu.unity:193: m_Name: Option_Glitches
+Assets/1_Scenes/Menu.unity:513: m_Name: Background
+Assets/1_Scenes/Menu.unity:549: m_Name: OptionPink
+Assets/1_Scenes/Menu.unity:583: m_Name: TextOption
+Assets/1_Scenes/Menu.unity:655: m_Name: Background
+Assets/1_Scenes/Menu.unity:745: m_Name: ArrowBack
+Assets/1_Scenes/Menu.unity:763: m_Name: CoverShotgunOption
+Assets/1_Scenes/Menu.unity:1173: m_Name: Background
+Assets/1_Scenes/Menu.unity:1191: m_Name: BackT
+Assets/1_Scenes/Menu.unity:1225: m_Name: OptionYellow
+Assets/1_Scenes/Menu.unity:1243: m_Name: Background
+Assets/1_Scenes/Menu.unity:1350: m_Name: OptionWhite
+Assets/1_Scenes/Menu.unity:1368: m_Name: OptionRainbow
+Assets/1_Scenes/Menu.unity:1386: m_Name: Background
+Assets/1_Scenes/Menu.unity:1514: m_Name: SaveEnterSeed
+Assets/1_Scenes/Menu.unity:1572: m_Name: ContinueB
+Assets/1_Scenes/Menu.unity:1590: m_Name: TextOption
+Assets/1_Scenes/Menu.unity:1725: m_Name: Option_OcclusionCulling
+Assets/1_Scenes/Menu.unity:1830: m_Name: Background
+Assets/1_Scenes/Menu.unity:1847: m_Name: Option_VarietyItems
+Assets/1_Scenes/Menu.unity:1865: m_Name: Background
+Assets/1_Scenes/Menu.unity:2438: m_Name: Option_Dark
+Assets/1_Scenes/Menu.unity:2455: m_Name: Option_Music
+Assets/1_Scenes/Menu.unity:2508: m_Name: OptionBlue
+Assets/1_Scenes/Menu.unity:2526: m_Name: Background
+Assets/1_Scenes/Menu.unity:2611: m_Name: BackT
+Assets/1_Scenes/Menu.unity:2629: m_Name: OptionPurple
+Assets/1_Scenes/Menu.unity:2764: m_Name: BackyardObjects
+Assets/1_Scenes/Menu.unity:2784: m_Name: BackB
+Assets/1_Scenes/Menu.unity:3104: m_Name: Background
+Assets/1_Scenes/Menu.unity:3308: m_Name: Background
+Assets/1_Scenes/Menu.unity:3326: m_Name: Background
+Assets/1_Scenes/Menu.unity:3397: m_Name: Background
+Assets/1_Scenes/Menu.unity:3540: m_Name: Background
+Assets/1_Scenes/Menu.unity:3736: m_Name: Background
+Assets/1_Scenes/Menu.unity:3788: m_Name: OptionBlue
+Assets/1_Scenes/Menu.unity:3822: m_Name: Background
+Assets/1_Scenes/Menu.unity:3925: m_Name: Background
+Assets/1_Scenes/Menu.unity:4016: m_Name: TextOption
+Assets/1_Scenes/Menu.unity:4179: m_Name: TextOption
+Assets/1_Scenes/Menu.unity:4409: m_Name: Background
+Assets/1_Scenes/Menu.unity:4427: m_Name: Background
+Assets/1_Scenes/Menu.unity:4683: m_Name: Background
+Assets/1_Scenes/Menu.unity:4753: m_Name: BackT
+Assets/1_Scenes/Menu.unity:4787: m_Name: Background
+Assets/1_Scenes/Menu.unity:4844: m_Name: OptionRed
+Assets/1_Scenes/Menu.unity:4950: m_Name: OptionBlue
+Assets/1_Scenes/Menu.unity:4968: m_Name: Background
+Assets/1_Scenes/Menu.unity:5024: m_Name: Option_Slendrina
+Assets/1_Scenes/Menu.unity:5098: m_Name: Visuals
+Assets/1_Scenes/Menu.unity:5134: m_Name: OptionWhite
+Assets/1_Scenes/Menu.unity:5260: m_Name: OptionPink
+Assets/1_Scenes/Menu.unity:5332: m_Name: TextOption
+Assets/1_Scenes/Menu.unity:5578: m_Name: OptionOrange
+Assets/1_Scenes/Menu.unity:5632: m_Name: Background
+Assets/1_Scenes/Menu.unity:5816: m_Name: Option_Flash
+Assets/1_Scenes/Menu.unity:5903: m_Name: TextOption
+Assets/1_Scenes/Menu.unity:6014: m_Name: ArrowBack
+Assets/1_Scenes/Menu.unity:6032: m_Name: CoverHollowOption
+Assets/1_Scenes/Menu.unity:6103: m_Name: OptionRed
+Assets/1_Scenes/Menu.unity:6211: m_Name: OptionGreen
+Assets/1_Scenes/Menu.unity:6267: m_Name: TextOption
+Assets/1_Scenes/Menu.unity:6341: m_Name: Option_EXTRAP
+Assets/1_Scenes/Menu.unity:6449: m_Name: TextOption
+Assets/1_Scenes/Menu.unity:6640: m_Name: Background
+Assets/1_Scenes/Menu.unity:6656: m_Name: Backyard
+Assets/1_Scenes/Menu.unity:6689: m_Name: Option_NewStuff
+Assets/1_Scenes/Menu.unity:6707: m_Name: BackT
+Assets/1_Scenes/Menu.unity:6869: m_Name: OptionsT
+Assets/1_Scenes/Menu.unity:6887: m_Name: OptionRainbow
+Assets/1_Scenes/Menu.unity:7040: m_Name: OptionYellow
+Assets/1_Scenes/Menu.unity:7075: m_Name: BackT
+Assets/1_Scenes/Menu.unity:7093: m_Name: Background
+Assets/1_Scenes/Menu.unity:7145: m_Name: Background
+Assets/1_Scenes/Menu.unity:7181: m_Name: OptionBrown
+Assets/1_Scenes/Menu.unity:7253: m_Name: Background
+Assets/1_Scenes/Menu.unity:7358: m_Name: Background
+Assets/1_Scenes/Menu.unity:7396: m_Name: TextOption
+Assets/1_Scenes/Menu.unity:7499: m_Name: Option_Flash
+Assets/1_Scenes/Menu.unity:7687: m_Name: OptionOrange
+Assets/1_Scenes/Menu.unity:7775: m_Name: TextOption
+Assets/1_Scenes/Menu.unity:7793: m_Name: Background
+Assets/1_Scenes/Menu.unity:7811: m_Name: Backyard_Snow4
+Assets/1_Scenes/Menu.unity:7897: m_Name: Background
+Assets/1_Scenes/Menu.unity:7968: m_Name: OptionOrange
+Assets/1_Scenes/Menu.unity:8038: m_Name: TextOption
+Assets/1_Scenes/Menu.unity:8093: m_Name: TypeSeedButton
+Assets/1_Scenes/Menu.unity:8198: m_Name: TextOption
+Assets/1_Scenes/Menu.unity:8286: m_Name: TextOption
+Assets/1_Scenes/Menu.unity:8577: m_Name: Background
+Assets/1_Scenes/Menu.unity:8613: m_Name: Background
+Assets/1_Scenes/Menu.unity:8668: m_Name: Background
+Assets/1_Scenes/Menu.unity:9118: m_Name: Background
+Assets/1_Scenes/Menu.unity:9359: m_Name: Darkenator
+Assets/1_Scenes/Menu.unity:9670: m_Name: Background
+Assets/1_Scenes/Menu.unity:9724: m_Name: Background
+Assets/1_Scenes/Menu.unity:10095: m_Name: Background
+Assets/1_Scenes/Menu.unity:10195: m_Name: SeedSystemStuff
+Assets/1_Scenes/Menu.unity:10267: m_Name: Background
+Assets/1_Scenes/Menu.unity:10369: m_Name: Option_PT
+Assets/1_Scenes/Menu.unity:10493: m_Name: Background
+Assets/1_Scenes/Menu.unity:10545: m_Name: Background
+Assets/1_Scenes/Menu.unity:10774: m_Name: OptionPurple
+Assets/1_Scenes/Menu.unity:10809: m_Name: Background
+Assets/1_Scenes/Menu.unity:10879: m_Name: Option_Robots
+Assets/1_Scenes/Menu.unity:10932: m_Name: OptionPurple
+Assets/1_Scenes/Menu.unity:11067: m_Name: Optional_LightBulbs
+Assets/1_Scenes/Menu.unity:11495: m_Name: OptionRed
+Assets/1_Scenes/Menu.unity:11513: m_Name: Background
+Assets/1_Scenes/Menu.unity:11583: m_Name: Background
+Assets/1_Scenes/Menu.unity:11691: m_Name: EventSystem
+Assets/1_Scenes/Menu.unity:11709: m_Name: Background
+Assets/1_Scenes/Menu.unity:11729: m_Name: BackB
+Assets/1_Scenes/Menu.unity:11820: m_Name: TextOption
+Assets/1_Scenes/Menu.unity:11924: m_Name: OptionBrown
+Assets/1_Scenes/Menu.unity:11978: m_Name: Background
+Assets/1_Scenes/Menu.unity:12054: m_Name: OptionGreen
+Assets/1_Scenes/Menu.unity:12072: m_Name: OptionYellow
+Assets/1_Scenes/Menu.unity:12161: m_Name: OptionYellow
+Assets/1_Scenes/Menu.unity:12268: m_Name: Background
+Assets/1_Scenes/Menu.unity:12285: m_Name: BackGroundNoise
+Assets/1_Scenes/Menu.unity:12338: m_Name: Background
+Assets/1_Scenes/Menu.unity:12356: m_Name: TextOption
+Assets/1_Scenes/Menu.unity:12392: m_Name: TextOption
+Assets/1_Scenes/Menu.unity:12446: m_Name: OptionRed
+Assets/1_Scenes/Menu.unity:12545: m_Name: Option_RandomSeed
+Assets/1_Scenes/Menu.unity:12581: m_Name: Background
+Assets/1_Scenes/Menu.unity:12600: m_Name: TypeSeed
+Assets/1_Scenes/Menu.unity:12618: m_Name: OptionRainbow
+Assets/1_Scenes/Menu.unity:12654: m_Name: TextOption
+Assets/1_Scenes/Menu.unity:12744: m_Name: OptionPink
+Assets/1_Scenes/Menu.unity:12762: m_Name: Background
+Assets/1_Scenes/Menu.unity:12922: m_Name: BackT
+Assets/1_Scenes/Menu.unity:12974: m_Name: TextOption
+Assets/1_Scenes/Menu.unity:13043: m_Name: CanvasScalerEdit
+Assets/1_Scenes/Menu.unity:13061: m_Name: Background
+Assets/1_Scenes/Menu.unity:13077: m_Name: Backyard
+Assets/1_Scenes/Menu.unity:13319: m_Name: OptionWhite
+Assets/1_Scenes/Menu.unity:13387: m_Name: Option_HolidayStuff
+Assets/1_Scenes/Menu.unity:13405: m_Name: OptionRed
+Assets/1_Scenes/Menu.unity:13535: m_Name: Background
+Assets/1_Scenes/Menu.unity:13751: m_Name: TextArachnoYes
+Assets/1_Scenes/Menu.unity:13838: m_Name: OptionBrown
+Assets/1_Scenes/Menu.unity:13893: m_Name: TextOption
+Assets/1_Scenes/Menu.unity:13911: m_Name: OptionBlue
+Assets/1_Scenes/Menu.unity:14017: m_Name: Background
+Assets/1_Scenes/Menu.unity:14051: m_Name: TextOption
+Assets/1_Scenes/Menu.unity:14189: m_Name: Background
+Assets/1_Scenes/Menu.unity:14371: m_Name: ContinueB
+Assets/1_Scenes/Menu.unity:14459: m_Name: Background
+Assets/1_Scenes/Menu.unity:14550: m_Name: TextOption
+Assets/1_Scenes/Menu.unity:14568: m_Name: OptionRainbow
+Assets/1_Scenes/Menu.unity:14618: m_Name: OptionBrown
+Assets/1_Scenes/Menu.unity:14636: m_Name: Background
+Assets/1_Scenes/Menu.unity:14786: m_Name: OptionGreen
+Assets/1_Scenes/Menu.unity:15064: m_Name: BackyardMesh
+Assets/1_Scenes/Menu.unity:15082: m_Name: Background
+Assets/1_Scenes/Menu.unity:15338: m_Name: Background
+Assets/1_Scenes/Menu.unity:15426: m_Name: BackyardStuff
+Assets/1_Scenes/Menu.unity:15609: m_Name: CamBackyard
+Assets/1_Scenes/Menu.unity:15740: m_Name: BackB
+Assets/1_Scenes/Menu.unity:15846: m_Name: Option_NM
+Assets/1_Scenes/Menu.unity:15947: m_Name: OptionGray
+Assets/1_Scenes/Menu.unity:15965: m_Name: OptionGreen
+Assets/1_Scenes/Menu.unity:16092: m_Name: BackB
+Assets/1_Scenes/Menu.unity:16146: m_Name: TextOption
+Assets/1_Scenes/Menu.unity:16294: m_Name: Background
+Assets/1_Scenes/Menu.unity:16538: m_Name: Background
+Assets/1_Scenes/Menu.unity:16720: m_Name: Background
+Assets/1_Scenes/Menu.unity:16738: m_Name: TextOption
+Assets/1_Scenes/Menu.unity:16755: m_Name: Option_Spiders
+Assets/1_Scenes/Menu.unity:16772: m_Name: SeedSetup
+Assets/1_Scenes/Menu.unity:16827: m_Name: OptionPurple
+Assets/1_Scenes/Menu.unity:16894: m_Name: Option_Christmas
+Assets/1_Scenes/Menu.unity:16966: m_Name: Background
+Assets/1_Scenes/Menu.unity:17231: m_Name: Background
+Assets/1_Scenes/Menu.unity:17282: m_Name: Option_SmoothM
+Assets/1_Scenes/Menu.unity:17358: m_Name: TextOption
+Assets/1_Scenes/Menu.unity:17376: m_Name: OptionGray
+Assets/1_Scenes/Menu.unity:17416: m_Name: Backyard_Snow2
+Assets/1_Scenes/Menu.unity:17506: m_Name: Background
+Assets/1_Scenes/Menu.unity:17542: m_Name: TextOption
+Assets/1_Scenes/Menu.unity:17626: m_Name: Backyard_Snow3
+Assets/1_Scenes/Menu.unity:17644: m_Name: OptionYellow
+Assets/1_Scenes/Menu.unity:17698: m_Name: Background
+Assets/1_Scenes/Menu.unity:17804: m_Name: Background
+Assets/1_Scenes/Menu.unity:17909: m_Name: Background
+Assets/1_Scenes/Menu.unity:17997: m_Name: OptionPurple
+Assets/1_Scenes/Menu.unity:18149: m_Name: Option_ExtraLocks
+Assets/1_Scenes/Menu.unity:18202: m_Name: Background
+Assets/1_Scenes/Menu.unity:18219: m_Name: Option_Granny
+Assets/1_Scenes/Menu.unity:18237: m_Name: OptionRainbow
+Assets/1_Scenes/Menu.unity:18296: m_Name: Background
+Assets/1_Scenes/Menu.unity:18422: m_Name: OptionPink
+Assets/1_Scenes/Menu.unity:18529: m_Name: OptionBrown
+Assets/1_Scenes/Menu.unity:18619: m_Name: Background
+Assets/1_Scenes/Menu.unity:18707: m_Name: Background
+Assets/1_Scenes/Menu.unity:19030: m_Name: Background
+Assets/1_Scenes/Menu.unity:19154: m_Name: Background
+Assets/1_Scenes/Menu.unity:19172: m_Name: SeedNumber
+Assets/1_Scenes/Menu.unity:19226: m_Name: BackT
+Assets/1_Scenes/Menu.unity:19318: m_Name: Background
+Assets/1_Scenes/Menu.unity:19406: m_Name: OptionWhite
+Assets/1_Scenes/Menu.unity:19440: m_Name: Background
+Assets/1_Scenes/Menu.unity:19654: m_Name: Background
+Assets/1_Scenes/Menu.unity:19727: m_Name: TextOption
+Assets/1_Scenes/Menu.unity:19783: m_Name: BackB
+Assets/1_Scenes/Menu.unity:19801: m_Name: Background
+Assets/1_Scenes/Menu.unity:20140: m_Name: OptionGray
+Assets/1_Scenes/Menu.unity:20176: m_Name: OptionGray
+Assets/1_Scenes/Menu.unity:20213: m_Name: Background
+Assets/1_Scenes/Menu.unity:20295: m_Name: OptionGreen
+Assets/1_Scenes/Menu.unity:20380: m_Name: Product-NightmareOption
+Assets/1_Scenes/Menu.unity:20487: m_Name: TextOption
+Assets/1_Scenes/Menu.unity:20609: m_Name: OptionPink
+Assets/1_Scenes/Menu.unity:20714: m_Name: OptionWhite
+Assets/1_Scenes/Menu.unity:21107: m_Name: TextOption
+Assets/1_Scenes/Menu.unity:21158: m_Name: ArachnoSlider
+Assets/1_Scenes/Menu.unity:21228: m_Name: Background
+Assets/1_Scenes/Menu.unity:21316: m_Name: Background
+Assets/1_Scenes/Menu.unity:21602: m_Name: Background
+Assets/1_Scenes/Menu.unity:21638: m_Name: Background
+Assets/1_Scenes/Menu.unity:21674: m_Name: OptionBlue
+Assets/1_Scenes/Menu.unity:21743: m_Name: Background
+Assets/1_Scenes/Menu.unity:21904: m_Name: OptionOrange
+Assets/1_Scenes/Menu.unity:22116: m_Name: TextOption
+Assets/1_Scenes/Menu.unity:22189: m_Name: OptionOrange
+Assets/1_Scenes/Menu.unity:22207: m_Name: Background
+Assets/1_Scenes/Menu.unity:22278: m_Name: Background
+Assets/1_Scenes/Menu.unity:22416: m_Name: OptionGray
+Assets/1_Scenes/Menu.unity:22597: m_Name: Backdoor+Pallar
+Assets/1_Scenes/Menu.unity:22615: m_Name: Background
+Assets/1_Scenes/Menu.unity:22706: m_Name: Background
+Assets/1_Scenes/Menu.unity:22742: m_Name: Background
+Assets/1_Scenes/Menu.unity:22850: m_Name: Background
+Assets/1_Scenes/Menu.unity:22974: m_Name: Background
+Assets/1_Scenes/Menu.unity:23028: m_Name: Background
+Assets/1_Scenes/Menu.unity:23045: m_Name: Option_ChaseEffect
+Assets/1_Scenes/Menu.unity:23063: m_Name: Background
+Assets/1_Scenes/Menu.unity:23117: m_Name: TextOption
+Assets/1_Scenes/Menu.unity:23189: m_Name: Background
+Assets/1_Scenes/Menu.unity:23207: m_Name: TextOption
+Assets/1_Scenes/Menu.unity:23224: m_Name: Option_Classic
+Assets/1_Scenes/Menu.unity:23278: m_Name: Background
+Assets/1_Scenes/Menu.unity:23296: m_Name: TextOption
+Assets/1_Scenes/Menu.unity:23330: m_Name: TextOption
+Assets/1_Scenes/Menu.unity:23348: m_Name: TextOption
+Assets/1_Scenes/Menu.unity:23402: m_Name: TextOption
+Assets/1_Scenes/Menu.unity:23419: m_Name: Option_AmbientOcc
+Assets/1_Scenes/Menu.unity:23437: m_Name: TextOption
+Assets/1_Scenes/Menu.unity:23511: m_Name: TextOption
+Assets/1_Scenes/Menu.unity:23529: m_Name: Background
+Assets/1_Scenes/Menu.unity:23564: m_Name: Option_DOF
+Assets/1_Scenes/Menu.unity:23600: m_Name: TextOption
+Assets/1_Scenes/Menu.unity:23618: m_Name: TextOption
+Assets/1_Scenes/Menu.unity:23654: m_Name: ImageOption
+Assets/1_Scenes/Menu.unity:23672: m_Name: Background
+Assets/1_Scenes/Menu.unity:23887: m_Name: Background
+Assets/1_Scenes/Menu.unity:23979: m_Name: Back
+Assets/1_Scenes/Menu.unity:24051: m_Name: TextOption
+Assets/1_Scenes/Menu.unity:24068: m_Name: Option_MotionBlur
+Assets/1_Scenes/Menu.unity:24103: m_Name: Option_Bloom
+Assets/1_Scenes/Menu.unity:24119: m_Name: PartVisuals
+Assets/1_Scenes/Menu.unity:24155: m_Name: Background
+Assets/1_Scenes/Menu.unity:24189: m_Name: Option_SpecialEffects
+Assets/1_Scenes/Menu.unity:24294: m_Name: Option_ImageEffects
+Assets/1_Scenes/Menu.unity:24435: m_Name: Background
+Assets/1_Scenes/Menu.unity:24453: m_Name: Background
+Assets/1_Scenes/Menu.unity:24471: m_Name: VisualsT
+Assets/1_Scenes/Menu.unity:24504: m_Name: Option_Limping
+Assets/1_Scenes/Menu.unity:24540: m_Name: TextOption
+Assets/1_Scenes/Menu.unity:24558: m_Name: TextOption
+Assets/1_Scenes/Menu.unity:24648: m_Name: BackT
+Assets/1_Scenes/Menu.unity:24702: m_Name: TextOption
+Assets/1_Scenes/Menu.unity:24719: m_Name: Option_Vsync
+Assets/1_Scenes/Menu.unity:24773: m_Name: Background
+Assets/1_Scenes/Menu.unity:24876: m_Name: Background
+Assets/1_Scenes/Menu.unity:24912: m_Name: Background
+Assets/1_Scenes/Menu.unity:24947: m_Name: Option_LightBulbs
+Assets/1_Scenes/Menu.unity:122948: m_text: '* Poison Trap Option *'
+Assets/1_Scenes/Menu.unity:124105: m_text: BACK
+Assets/1_Scenes/Menu.unity:125173: m_text: BACK
+Assets/1_Scenes/Menu.unity:125707: m_text: '* Grandpa Option *'
+Assets/1_Scenes/Menu.unity:125885: m_text: '* Extras Option *'
+Assets/1_Scenes/Menu.unity:126241: m_text: '* Impossible Option *'
+Assets/1_Scenes/Menu.unity:127220: m_text: Smooth movement
+Assets/1_Scenes/Menu.unity:128199: m_text: BACK
+Assets/1_Scenes/Menu.unity:129089: m_text: '* Granny Weapons Option *'
+Assets/1_Scenes/Menu.unity:130068: m_text: "- Be quiet. She hears everything.\n- Be careful with moving or droppable objects, making noise with them attracts Granny.\n- Hold (F) to free yourself from bea
+Assets/1_Scenes/Menu.unity:130246: m_text: '* Hollow Option *'
+Assets/1_Scenes/Menu.unity:130691: m_text: Arachnophobia
+Assets/1_Scenes/Menu.unity:130869: m_text: VISUALS
+Assets/1_Scenes/Menu.unity:131225: m_text: OPTIONS
+Assets/1_Scenes/Menu.unity:131581: m_text: '* Seed Spawn System Option *'
+Assets/1_Scenes/Menu.unity:131848: m_text: Arachnophobia
+Assets/1_Scenes/Menu.unity:131937: m_text: '* Grandpa''s Shotgun Option *'
+Assets/1_Scenes/Menu.unity:132560: m_text: A list of "purchased" options through the ingame shop in the main menu.
+Assets/1_Scenes/Menu.unity:133628: m_text: Current Seed
+Assets/1_Scenes/Menu.unity:134696: m_text: '* Holiday Decor Option *'
+Assets/1_Scenes/Menu.unity:135230: m_text: '* Version Control Option *'
+Assets/1_Scenes/Menu.unity:136031: m_text: In order to unlock anything, make sure you have enough coins you've earned from escaping in the game and then navigate the Shop (ESC to go back)
+Assets/1_Scenes/Menu.unity:136298: m_text: drop the teddy in the crib in the attic
+Assets/1_Scenes/Menu.unity:136565: m_text: BACK
+Assets/1_Scenes/Menu.unity:137455: m_text: 'Arachnophobia: The fear of spiders. This transforms "Mom Spider" and the Attic spider into "bug sprays" and disables all spider webs and smaller spiders on the
+Assets/1_Scenes/Menu.unity:138612: m_text: Darker
+Assets/1_Scenes/Menu.unity:142795: m_text: '* Custom Chase Music Option *'
+Assets/1_Scenes/Menu.unity:143329: m_text: BACK
+Assets/1_Scenes/Menu.unity:144219: m_text: "Item Seed System: Replaces the Item Presets with a seed-based generator that give players random item spawns.\nDrop the teddy in the crib everytime you have Sl
+Assets/1_Scenes/Menu.unity:144397: m_text: "* Enemies move way faster than you\n* More passage blockers are present\n* The house is way darker"
+Assets/1_Scenes/Menu.unity:145643: m_text: Seed Spawn System
+Assets/1_Scenes/Menu.unity:146177: m_text: '* Nightmare Option *'
+Assets/1_Scenes/Menu.unity:146533: m_text: "Glitches: This adds back several glitches that can help in speedrunning and other areas... \nWARNING : Having this on will prevent you from getting any achieve
+Assets/1_Scenes/Menu.unity:147334: m_text: "* Enemies move faster than you\n* Darker mode is on\n* There are 2 extra locks on the maindoor."
+Assets/1_Scenes/Menu.unity:147512: m_text: by latrik
+Assets/1_Scenes/Menu.unity:147957: m_text: VISUALS
+Assets/1_Scenes/Menu.unity:148580: m_text: BACK
+Assets/1_Scenes/Menu.unity:148847: m_text: Special Effects enhances visuals by adding extra details like more smoke, particles, and more image effects to witness.
+Assets/1_Scenes/Menu.unity:149381: m_text: 'Warning: Outlines are OFF on Darker.'
+Assets/1_Scenes/Scene.unity:208: m_Name: WaterSplashTrigger_SpiderCellar
+Assets/1_Scenes/Scene.unity:990: m_Name: Collider_Stairs/Backyard
+Assets/1_Scenes/Scene.unity:1416: m_Name: DropPointFreezeTrap
+Assets/1_Scenes/Scene.unity:1483: m_Name: DropPoint
+Assets/1_Scenes/Scene.unity:2087: m_Name: BirdSeedPlate
+Assets/1_Scenes/Scene.unity:2673: m_Name: Backdoor
+Assets/1_Scenes/Scene.unity:2911: m_Name: TriggerBackyardGo
+Assets/1_Scenes/Scene.unity:3924: m_Name: CarHitEnemyBack
+Assets/1_Scenes/Scene.unity:4086: m_Name: Invisible_Colliders - Backyard
+Assets/1_Scenes/Scene.unity:4122: m_Name: WaterSplashTrigger_OldHouse
+Assets/1_Scenes/Scene.unity:4227: m_Name: backCrash
+Assets/1_Scenes/Scene.unity:5647: m_Name: GridBackyardMove
+Assets/1_Scenes/Scene.unity:8096: m_Name: Spider_back
+Assets/1_Scenes/Scene.unity:9112: m_Name: Invisible_Colliders - Backyard
+Assets/1_Scenes/Scene.unity:9657: m_Name: PlayhouseBackyard
+Assets/1_Scenes/Scene.unity:10116: m_Name: CoffinBackyard
+Assets/1_Scenes/Scene.unity:10373: m_Name: BackyardHouse
+Assets/1_Scenes/Scene.unity:11248: m_Name: PalletsBackyard
+Assets/1_Scenes/Scene.unity:12158: m_Name: CarSensorBack
+Assets/1_Scenes/Scene.unity:13034: m_Name: Backyard_Door
+Assets/1_Scenes/Scene.unity:13628: m_Name: Backyard
+Assets/1_Scenes/Scene.unity:14936: m_Name: BirdSeedBoxHand
+Assets/1_Scenes/Scene.unity:16352: m_Name: TriggerBackyardGo
+Assets/1_Scenes/Scene.unity:17518: m_Name: Collider_Stairs/Backyard
+Assets/1_Scenes/Scene.unity:18774: m_Name: MelonObjectDropPoint
+Assets/1_Scenes/Scene.unity:19622: m_Name: CarBackarShort
+Assets/1_Scenes/Scene.unity:19889: m_Name: DropPointPlank
+Assets/1_Scenes/Scene.unity:20929: m_Name: ActivateWaterSplash
+Assets/1_Scenes/Scene.unity:23232: m_Name: TriggerBackyardGo
+Assets/1_Scenes/Scene.unity:24429: m_Name: ratLegRBack2
+Assets/1_Scenes/Scene.unity:24619: m_Name: ratLegRBack1
+Assets/1_Scenes/Scene.unity:24759: m_Name: ratLegRBack1
+Assets/1_Scenes/Scene.unity:24798: m_Name: ratLegRBack3
+Assets/1_Scenes/Scene.unity:25190: m_Name: ratLegRBackPalm
+Assets/1_Scenes/Scene.unity:25368: m_Name: ratLegLBack2
+Assets/1_Scenes/Scene.unity:25622: m_Name: ratLegLBack1
+Assets/1_Scenes/Scene.unity:25874: m_Name: ratLegRBackPalm
+Assets/1_Scenes/Scene.unity:26003: m_Name: ratLegRBack2
+Assets/1_Scenes/Scene.unity:26271: m_Name: ratLegLBackPalm
+Assets/1_Scenes/Scene.unity:26305: m_Name: ratLegRBack3
+Assets/1_Scenes/Scene.unity:26667: m_Name: ratLegLBack3
+Assets/1_Scenes/Scene.unity:26840: m_Name: ratLegLBackPalm
+Assets/1_Scenes/Scene.unity:27117: m_Name: ratLegLBack2
+Assets/1_Scenes/Scene.unity:27233: m_Name: ratLegLBack3
+Assets/1_Scenes/Scene.unity:27397: m_Name: ratLegLBack1
+Assets/1_Scenes/Scene.unity:28386: m_Name: Spider_back
+Assets/1_Scenes/Scene.unity:31168: m_Name: Spider_back
+Assets/1_Scenes/Scene.unity:31344: m_Name: Spider_back
+Assets/1_Scenes/Scene.unity:33154: m_Name: Spider_back
+Assets/1_Scenes/Scene.unity:33282: m_Name: Spider_back
+Assets/1_Scenes/Scene.unity:33651: m_Name: Spider_back
+Assets/1_Scenes/Scene.unity:33683: m_Name: Spider_back
+Assets/1_Scenes/Scene.unity:34024: m_Name: Spider_back
+Assets/1_Scenes/Scene.unity:34349: m_Name: Spider_back
+Assets/1_Scenes/Scene.unity:34918: m_Name: BoxBackyardLock
+Assets/1_Scenes/Scene.unity:34982: m_Name: ratLegLBack3
+Assets/1_Scenes/Scene.unity:35259: m_Name: ColliderCarBack
+Assets/1_Scenes/Scene.unity:35744: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:36623: m_Name: ratLegLBack2
+Assets/1_Scenes/Scene.unity:37119: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:37141: m_Name: BirdSeedBoxPL2
+Assets/1_Scenes/Scene.unity:39149: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:39235: m_Name: '- BirdSeedPreset4 / Main+Extras'
+Assets/1_Scenes/Scene.unity:39424: m_Name: BackB
+Assets/1_Scenes/Scene.unity:39490: m_Name: BackgroundNoiseManager
+Assets/1_Scenes/Scene.unity:39692: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:39860: m_Name: BirdSeedBoxPL1
+Assets/1_Scenes/Scene.unity:39949: m_Name: TriggerFixNoiseDrop (17)
+Assets/1_Scenes/Scene.unity:40193: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:41906: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:43549: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:43754: m_Name: Drop_B
+Assets/1_Scenes/Scene.unity:45023: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:45926: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:46612: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:47121: m_Name: TriggerFixNoiseDrop (14)
+Assets/1_Scenes/Scene.unity:47561: m_Name: ratLegLBack3
+Assets/1_Scenes/Scene.unity:48457: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:48783: m_Name: ArrowBack
+Assets/1_Scenes/Scene.unity:49328: m_Name: TriggerFixNoiseDrop (2)
+Assets/1_Scenes/Scene.unity:49474: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:49584: m_Name: Spider_back
+Assets/1_Scenes/Scene.unity:49664: m_Name: ratLegRBack2
+Assets/1_Scenes/Scene.unity:49781: m_Name: SplashingWaterTriggers
+Assets/1_Scenes/Scene.unity:50081: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:50332: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:50585: m_Name: ColliderCarBack
+Assets/1_Scenes/Scene.unity:51355: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:51403: m_Name: Spider_back
+Assets/1_Scenes/Scene.unity:51562: m_Name: Backyard_Snow5
+Assets/1_Scenes/Scene.unity:51939: m_Name: SeedSystemManager_1.5
+Assets/1_Scenes/Scene.unity:52281: m_Name: Spider_back
+Assets/1_Scenes/Scene.unity:52589: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:53538: m_Name: TriggerFixNoiseDrop (19)
+Assets/1_Scenes/Scene.unity:53554: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:53821: m_Name: Status_SeedSystem
+Assets/1_Scenes/Scene.unity:54337: m_Name: BirdSeedBoxPL4
+Assets/1_Scenes/Scene.unity:55252: m_Name: TrailBack
+Assets/1_Scenes/Scene.unity:55676: m_Name: TriggerFixNoiseDrop (13)
+Assets/1_Scenes/Scene.unity:56133: m_Name: ColliderCarBack
+Assets/1_Scenes/Scene.unity:57274: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:57857: m_Name: TriggerFixNoiseDrop (16)
+Assets/1_Scenes/Scene.unity:58011: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:58416: m_Name: BirdSeedBoxPL5
+Assets/1_Scenes/Scene.unity:58484: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:58526: m_Name: TriggerFixNoiseDrop (9)
+Assets/1_Scenes/Scene.unity:58773: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:59818: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:60100: m_Name: BirdSeedBoxPL3
+Assets/1_Scenes/Scene.unity:61632: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:61991: m_Name: WaterSplashTrigger_Sewer
+Assets/1_Scenes/Scene.unity:64778: m_Name: SeedSystemManager_Normal
+Assets/1_Scenes/Scene.unity:65329: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:65612: m_Name: Spider_back
+Assets/1_Scenes/Scene.unity:65981: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:66045: m_Name: Spider_back
+Assets/1_Scenes/Scene.unity:66249: m_Name: TriggerFixNoiseDrop (11)
+Assets/1_Scenes/Scene.unity:66708: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:66969: m_Name: ratLegLBack3
+Assets/1_Scenes/Scene.unity:67688: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:67959: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:68046: m_Name: SeedSystemManager_1.0
+Assets/1_Scenes/Scene.unity:68379: m_Name: SeedSystemManager_1.6
+Assets/1_Scenes/Scene.unity:68634: m_Name: TriggerFixNoiseDrop
+Assets/1_Scenes/Scene.unity:68650: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:68978: m_Name: ratLegLBack1
+Assets/1_Scenes/Scene.unity:69660: m_Name: TriggerFixNoiseDrop (18)
+Assets/1_Scenes/Scene.unity:69759: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:71209: m_Name: BirdSeed_Position2
+Assets/1_Scenes/Scene.unity:72102: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:72185: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:72766: m_Name: TriggerFixNoiseDrop (1)
+Assets/1_Scenes/Scene.unity:73930: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:74012: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:74081: m_Name: ARACHNO
+Assets/1_Scenes/Scene.unity:75730: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:75782: m_Name: ratLegRBackPalm
+Assets/1_Scenes/Scene.unity:75933: m_Name: ratLegRBack1
+Assets/1_Scenes/Scene.unity:76286: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:77290: m_Name: EventSystem
+Assets/1_Scenes/Scene.unity:77392: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:77464: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:77667: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:79336: m_Name: ratLegLBackPalm
+Assets/1_Scenes/Scene.unity:80541: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:80573: m_Name: Optional_LightBulbs
+Assets/1_Scenes/Scene.unity:80694: m_Name: TriggerFixNoiseDrop (12)
+Assets/1_Scenes/Scene.unity:81397: m_Name: Spider_back
+Assets/1_Scenes/Scene.unity:81935: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:82094: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:82751: m_Name: ratLegRBack1
+Assets/1_Scenes/Scene.unity:83119: m_Name: TriggerFixNoiseDrop (20)
+Assets/1_Scenes/Scene.unity:83151: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:83846: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:84358: m_Name: Spider_back
+Assets/1_Scenes/Scene.unity:85318: m_Name: Spider_back
+Assets/1_Scenes/Scene.unity:86739: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:87240: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:87656: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:88908: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:88995: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:89166: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:89568: m_Name: OptionBackgroundImage
+Assets/1_Scenes/Scene.unity:91357: m_Name: Crouch_B
+Assets/1_Scenes/Scene.unity:91951: m_Name: Spider_back
+Assets/1_Scenes/Scene.unity:92644: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:92883: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:93380: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:94610: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:94747: m_Name: ratLegRBack3
+Assets/1_Scenes/Scene.unity:95109: m_Name: DropPointOrigin
+Assets/1_Scenes/Scene.unity:95392: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:95440: m_Name: ratLegRBack2
+Assets/1_Scenes/Scene.unity:96042: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:96133: m_Name: OptionBackgroundImage
+Assets/1_Scenes/Scene.unity:96167: m_Name: BirdSeed_Position1
+Assets/1_Scenes/Scene.unity:96183: m_Name: ratLegLBackPalm
+Assets/1_Scenes/Scene.unity:98797: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:98912: m_Name: ratLegRBackPalm
+Assets/1_Scenes/Scene.unity:99557: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:99715: m_Name: Spider_back
+Assets/1_Scenes/Scene.unity:100176: m_Name: ratLegLBack1
+Assets/1_Scenes/Scene.unity:100453: m_Name: GrandpaEndBackyardGameOver
+Assets/1_Scenes/Scene.unity:100634: m_Name: TriggerFixNoiseDrop (8)
+Assets/1_Scenes/Scene.unity:100867: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:101862: m_Name: TriggerFixNoiseDrop (10)
+Assets/1_Scenes/Scene.unity:102246: m_Name: ratLegRBack3
+Assets/1_Scenes/Scene.unity:102692: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:103157: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:103536: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:103957: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:104501: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:105683: m_Name: Spider_back
+Assets/1_Scenes/Scene.unity:106360: m_Name: SeedSystemManager_1.2
+Assets/1_Scenes/Scene.unity:106378: m_Name: TriggerFixNoiseDrop (3)
+Assets/1_Scenes/Scene.unity:106394: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:106480: m_Name: SeedSystemManager_1.7
+Assets/1_Scenes/Scene.unity:106813: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:107692: m_Name: ratLegRBack2
+Assets/1_Scenes/Scene.unity:107746: m_Name: TriggerFixNoiseDrop (6)
+Assets/1_Scenes/Scene.unity:108827: m_Name: ratLegRBack1
+Assets/1_Scenes/Scene.unity:109318: m_Name: TriggerFixNoiseDrop (21)
+Assets/1_Scenes/Scene.unity:109954: m_Name: DropItemPointSlendrina
+Assets/1_Scenes/Scene.unity:111132: m_Name: SeedSystemManager_1.1
+Assets/1_Scenes/Scene.unity:111583: m_Name: ColliderCarBack
+Assets/1_Scenes/Scene.unity:112275: m_Name: SeedSystemManager_1.3
+Assets/1_Scenes/Scene.unity:113361: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:114099: m_Name: '- BirdSeedPreset1 / Main+Extras'
+Assets/1_Scenes/Scene.unity:115654: m_Name: ColliderCarBack
+Assets/1_Scenes/Scene.unity:116150: m_Name: '- BirdSeedPreset3 / Main+Extras'
+Assets/1_Scenes/Scene.unity:116520: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:117448: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:118213: m_Name: Spider_back
+Assets/1_Scenes/Scene.unity:118611: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:119354: m_Name: Spider_back
+Assets/1_Scenes/Scene.unity:120117: m_Name: Spider_back
+Assets/1_Scenes/Scene.unity:120886: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:120966: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:121056: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:121216: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:121426: m_Name: Spider_back
+Assets/1_Scenes/Scene.unity:121614: m_Name: TriggerFixNoiseDrop (15)
+Assets/1_Scenes/Scene.unity:121841: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:122155: m_Name: '- BirdSeedPreset5 / Main+Extras'
+Assets/1_Scenes/Scene.unity:122607: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:122623: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:123418: m_Name: Main_BirdSeedBox / 3
+Assets/1_Scenes/Scene.unity:123694: m_Name: ratLegLBack2
+Assets/1_Scenes/Scene.unity:124763: m_Name: DropPointInGrid
+Assets/1_Scenes/Scene.unity:125783: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:127032: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:127067: m_Name: ColliderCarBack
+Assets/1_Scenes/Scene.unity:127299: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:128470: m_Name: FixNoiseDrops
+Assets/1_Scenes/Scene.unity:128791: m_Name: ratLegLBackPalm
+Assets/1_Scenes/Scene.unity:130336: m_Name: ratLegLBack2
+Assets/1_Scenes/Scene.unity:130804: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:130839: m_Name: TriggerFixNoiseDrop (5)
+Assets/1_Scenes/Scene.unity:131002: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:131951: m_Name: ColliderCarBack
+Assets/1_Scenes/Scene.unity:132570: m_Name: TriggerFixNoiseDrop (4)
+Assets/1_Scenes/Scene.unity:132674: m_Name: SeedSystemManager_More
+Assets/1_Scenes/Scene.unity:133323: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:133985: m_Name: Backyard
+Assets/1_Scenes/Scene.unity:134085: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:134418: m_Name: ItemSpawnsAcrossMap (Seed System)
+Assets/1_Scenes/Scene.unity:134708: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:135178: m_Name: ratLegRBack3
+Assets/1_Scenes/Scene.unity:137142: m_Name: Ammo_Backyard
+Assets/1_Scenes/Scene.unity:137274: m_Name: ratLegLBack1
+Assets/1_Scenes/Scene.unity:137526: m_Name: ratLegRBackPalm
+Assets/1_Scenes/Scene.unity:138436: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:139405: m_Name: SpotReposition_Seed
+Assets/1_Scenes/Scene.unity:139817: m_Name: TriggerFixNoiseDrop (7)
+Assets/1_Scenes/Scene.unity:139834: m_Name: SeedSystemManager_1.4
+Assets/1_Scenes/Scene.unity:140463: m_Name: '- BirdSeedPreset2 / Main+Extras'
+Assets/1_Scenes/Scene.unity:141581: m_Name: ratLegRBack1
+Assets/1_Scenes/Scene.unity:142513: m_Name: Backyard_Snow4
+Assets/1_Scenes/Scene.unity:142949: m_Name: ratLegLBack2
+Assets/1_Scenes/Scene.unity:144372: m_Name: CrouchButtonParent
+Assets/1_Scenes/Scene.unity:144845: m_Name: ratLegRBack2
+Assets/1_Scenes/Scene.unity:144883: m_Name: Background
+Assets/1_Scenes/Scene.unity:145026: m_Name: OptionBackgroundImage
+Assets/1_Scenes/Scene.unity:145084: m_Name: PoisonTrapOption
+Assets/1_Scenes/Scene.unity:148497: m_Name: ratLegRBackPalm
+Assets/1_Scenes/Scene.unity:148568: m_Name: DropObjectAction
+Assets/1_Scenes/Scene.unity:148600: m_Name: ratLegLBack1
+Assets/1_Scenes/Scene.unity:148972: m_Name: JoystickRing
+Assets/1_Scenes/Scene.unity:149406: m_Name: OptionBackgroundImage
+Assets/1_Scenes/Scene.unity:149477: m_Name: ratLegLBack3
+Assets/1_Scenes/Scene.unity:149496: m_Name: ButtonActionCrouch
+Assets/1_Scenes/Scene.unity:149784: m_Name: Backyard_Snow3
+Assets/1_Scenes/Scene.unity:150267: m_Name: Background
+Assets/1_Scenes/Scene.unity:150342: m_Name: Joystick
+Assets/1_Scenes/Scene.unity:150460: m_Name: DropText
+Assets/1_Scenes/Scene.unity:150744: m_Name: Backyard_Snow2
+Assets/1_Scenes/Scene.unity:150885: m_Name: ARACHNO
+Assets/1_Scenes/Scene.unity:152707: m_Name: Background
+Assets/1_Scenes/Scene.unity:154036: m_Name: ratLegRBack3
+Assets/1_Scenes/Scene.unity:154052: m_Name: ratLegLBackPalm
+Assets/1_Scenes/Scene.unity:155701: m_Name: JoystickParent
+Assets/1_Scenes/Scene.unity:915387: m_text: Crouch  Standing
+Assets/1_Scenes/Scene.unity:915921: m_text: 'Preset : Seed'
+Assets/1_Scenes/Scene.unity:916455: m_text: Dropping
+Assets/1_Scenes/Scene.unity:916722: m_text: Back
+Assets/1_Scenes/Scene.unity:918680: m_text: "W,A,S,D = Move\nC = Crouch\nE = Primary Interaction\nF = Remove beartraps"
+Assets/1_Scenes/Scene.unity:920015: m_text: Options
+Assets/1_Scenes/Scene.unity:920104: m_text: Tap to drop by latrik
+Assets/GameObject/FlashLightDropped.prefab:19: m_Name: FlashLightDropped
+Assets/GameObject/GranpaRagdoll.prefab:1735: m_Name: DropWeaponPoint
+Assets/GameObject/Item.prefab:1418: m_Name: ShotgunDrop_Prefab
+Assets/GameObject/Item.prefab:3287: m_Name: BirdSeedBox
+Assets/GameObject/Item.prefab:3753: m_Name: ratLegLBack1
+Assets/GameObject/Item.prefab:3769: m_Name: ratLegLBack2
+Assets/GameObject/Item.prefab:3785: m_Name: ratLegLBack3
+Assets/GameObject/Item.prefab:3801: m_Name: ratLegLBackPalm
+Assets/GameObject/Item.prefab:3817: m_Name: ratLegRBack1
+Assets/GameObject/Item.prefab:3833: m_Name: ratLegRBack2
+Assets/GameObject/Item.prefab:3849: m_Name: ratLegRBack3
+Assets/GameObject/Item.prefab:3865: m_Name: ratLegRBackPalm
