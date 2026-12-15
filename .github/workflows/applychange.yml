@@ -1,0 +1,1303 @@
+name: Apply mobile UI
+
+# Applique directement sur la branche courante (main) :
+#  - nouveaux controles tactiles (joystick flottant, camera multi-doigts, icones, DROP centre)
+#  - bouton BACK en haut a droite des options + saisie du seed au toucher
+#  - toggle "Mobile Graphics" a cote de "Dark option"
+#  - splash "Decompile made by Claude" remplace par le texte "by latrik"
+# Les scripts sont modifies pour de vrai dans le repo puis commit/push.
+# (un push fait avec GITHUB_TOKEN ne relance pas les autres workflows : lance ton build iOS ensuite)
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Tester sans rien ecrire ni pousser"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Apply patches
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os, re, sys, glob
+          from pathlib import Path
+
+          DRY = os.environ.get("DRY_RUN", "false").lower() == "true"
+          CS_DIR = Path("Assets/Scripts/Assembly-CSharp")
+          SUMMARY = []
+          PLANNED = {}      # path -> new text (LF)
+          ERRORS = []
+
+
+          def info(msg):
+              print(msg)
+              SUMMARY.append(msg)
+
+
+          def fail(msg):
+              print("::error::" + msg)
+              ERRORS.append(msg)
+
+
+          def read(path):
+              raw = Path(path).read_bytes().decode("utf-8", errors="replace")
+              crlf = "\r\n" in raw
+              return raw.replace("\r\n", "\n"), crlf
+
+
+          def plan(path, text, crlf=False):
+              PLANNED[str(path)] = (text, crlf)
+
+
+          def balanced(text):
+              depth = 0
+              for ch in re.sub(r'"(?:\\.|[^"\\\n])*"', '""', text):
+                  if ch == "{":
+                      depth += 1
+                  elif ch == "}":
+                      depth -= 1
+                      if depth < 0:
+                          return False
+              return depth == 0
+
+
+          # ---------------------------------------------------------------- new files
+          NEW_FILES = {
+              "TouchControls.cs": r'''using System;
+          using System.Collections.Generic;
+          using TMPro;
+          using UnityEngine;
+          using UnityEngine.EventSystems;
+          using UnityEngine.SceneManagement;
+          using UnityEngine.UI;
+
+          // Mobile touch HUD (rewritten).
+          //  * Touches are read directly from Input.touches, one finger per role, so the left thumb
+          //    (floating joystick) and the right thumb (camera look) never block each other.
+          //  * Nothing here uses the EventSystem and nothing blocks raycasts, so the pause menu and
+          //    its sliders / toggles stay fully usable.
+          //  * Icons are drawn procedurally: pause, crouch, trap (wrench), hand, shoot, hide + "DROP".
+          //  * Everything sits inside Screen.safeArea (notch / home indicator).
+          // Runs before the gameplay scripts so the look delta is consumed in the same frame.
+          [DefaultExecutionOrder(-1000)]
+          public class TouchControls : MonoBehaviour
+          {
+              private class Pad
+              {
+                  public RectTransform rect;
+                  public Action down;
+                  public Action up;
+                  public float pad;
+                  public int finger = int.MinValue;
+              }
+
+              private const float RingUnits = 330f;
+              private const float KnobUnits = 135f;
+
+              private static TouchControls instance;
+              private GameObject root;
+              private Canvas canvas;
+              private RectTransform gameplay;
+              private RectTransform safe;
+              private RectTransform joyRing;
+              private RectTransform joyKnob;
+              private readonly List<Pad> pads = new List<Pad>();
+              private readonly Vector3[] corners = new Vector3[4];
+              private int joyFinger = int.MinValue;
+              private int lookFinger = int.MinValue;
+              private Vector2 joyOrigin;
+              private Vector2 joyPos;
+              private Vector2 moveTarget;
+              private Rect lastSafe;
+              private bool built;
+              private bool wasPaused;
+
+              private Sprite circle, ringSprite, hand, silhouette, wrench, frame, crosshair, eye, pauseIcon;
+
+              [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+              private static void Boot()
+              {
+                  if (!MobileUtil.IsTouchBuild()) return;
+                  if (instance != null) return;
+                  var go = new GameObject("MobileTouchControls");
+                  DontDestroyOnLoad(go);
+                  instance = go.AddComponent<TouchControls>();
+                  SceneManager.sceneLoaded += instance.OnSceneLoaded;
+                  instance.Refresh();
+              }
+
+              private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+              {
+                  Refresh();
+              }
+
+              private void Refresh()
+              {
+                  if (SceneManager.GetActiveScene().name != "Scene")
+                  {
+                      ReleaseAll();
+                      TouchInput.ResetAll();
+                      if (root != null) root.SetActive(false);
+                      return;
+                  }
+
+                  if (!built) Build();
+                  if (root != null) root.SetActive(true);
+                  TouchInput.Enabled = true;
+              }
+
+              private void Update()
+              {
+                  if (root == null || !root.activeSelf) return;
+
+                  bool paused = Paused.IsPaused;
+                  if (paused != wasPaused)
+                  {
+                      ReleaseAll();
+                      wasPaused = paused;
+                  }
+
+                  if (gameplay != null && gameplay.gameObject.activeSelf == paused) gameplay.gameObject.SetActive(!paused);
+                  TouchInput.Enabled = !paused;
+                  if (paused)
+                  {
+                      TouchInput.Move = Vector2.zero;
+                      TouchInput.PrimaryHeld = false;
+                      TouchInput.SecondaryHeld = false;
+                      return;
+                  }
+
+                  if (Screen.safeArea != lastSafe) ApplySafeArea();
+
+                  ProcessTouches();
+                  UpdateJoystick();
+              }
+
+              private void LateUpdate()
+              {
+                  TouchInput.ResetFrame();
+              }
+
+              private void OnApplicationPause(bool pause)
+              {
+                  if (pause) ReleaseAll();
+              }
+
+              private void OnDestroy()
+              {
+                  if (instance == this)
+                  {
+                      SceneManager.sceneLoaded -= OnSceneLoaded;
+                      TouchInput.ResetAll();
+                      instance = null;
+                  }
+              }
+
+              // ------------------------------------------------------------------ input
+
+              private void ProcessTouches()
+              {
+                  for (int i = 0; i < Input.touchCount; i++)
+                  {
+                      Touch t = Input.GetTouch(i);
+                      switch (t.phase)
+                      {
+                          case TouchPhase.Began:
+                              OnBegan(t);
+                              break;
+                          case TouchPhase.Moved:
+                          case TouchPhase.Stationary:
+                              OnHeld(t);
+                              break;
+                          case TouchPhase.Ended:
+                          case TouchPhase.Canceled:
+                              OnEnded(t);
+                              break;
+                      }
+                  }
+
+                  // Safety net: a finger we track but that no longer exists (app switch, system gesture...).
+                  if (joyFinger != int.MinValue && !FingerAlive(joyFinger)) EndJoystick();
+                  if (lookFinger != int.MinValue && !FingerAlive(lookFinger)) lookFinger = int.MinValue;
+                  for (int i = 0; i < pads.Count; i++)
+                  {
+                      Pad pad = pads[i];
+                      if (pad.finger != int.MinValue && !FingerAlive(pad.finger)) ReleasePad(pad);
+                  }
+              }
+
+              private void OnBegan(Touch t)
+              {
+                  Vector2 p = t.position;
+
+                  for (int i = 0; i < pads.Count; i++)
+                  {
+                      Pad pad = pads[i];
+                      if (pad.finger == int.MinValue && Hit(pad, p))
+                      {
+                          pad.finger = t.fingerId;
+                          if (pad.down != null) pad.down();
+                          return;
+                      }
+                  }
+
+                  if (joyFinger == int.MinValue && p.x < Screen.width * 0.45f)
+                  {
+                      joyFinger = t.fingerId;
+                      joyOrigin = ClampOrigin(p);
+                      joyPos = p;
+                      moveTarget = Vector2.zero;
+                      return;
+                  }
+
+                  if (lookFinger == int.MinValue) lookFinger = t.fingerId;
+              }
+
+              private void OnHeld(Touch t)
+              {
+                  if (t.fingerId == joyFinger)
+                  {
+                      joyPos = t.position;
+                      float radius = JoystickRadius();
+                      Vector2 d = joyPos - joyOrigin;
+                      float mag = d.magnitude;
+                      if (mag > radius)
+                      {
+                          // The stick base follows the thumb when it is dragged past the edge.
+                          joyOrigin += d.normalized * (mag - radius);
+                          d = joyPos - joyOrigin;
+                          mag = d.magnitude;
+                      }
+                      Vector2 v = d / radius;
+                      float m = v.magnitude;
+                      if (m < 0.12f) v = Vector2.zero;
+                      else v = v.normalized * Mathf.Clamp01((m - 0.12f) / 0.88f);
+                      moveTarget = v;
+                  }
+                  else if (t.fingerId == lookFinger)
+                  {
+                      TouchInput.AddLook(t.deltaPosition * LookScale());
+                  }
+              }
+
+              private void OnEnded(Touch t)
+              {
+                  if (t.fingerId == joyFinger) EndJoystick();
+                  if (t.fingerId == lookFinger) lookFinger = int.MinValue;
+                  for (int i = 0; i < pads.Count; i++)
+                  {
+                      if (pads[i].finger == t.fingerId) ReleasePad(pads[i]);
+                  }
+              }
+
+              private void EndJoystick()
+              {
+                  joyFinger = int.MinValue;
+                  moveTarget = Vector2.zero;
+                  TouchInput.SetMove(Vector2.zero);
+              }
+
+              private void ReleasePad(Pad pad)
+              {
+                  pad.finger = int.MinValue;
+                  if (pad.up != null) pad.up();
+              }
+
+              private void ReleaseAll()
+              {
+                  joyFinger = int.MinValue;
+                  lookFinger = int.MinValue;
+                  moveTarget = Vector2.zero;
+                  TouchInput.SetMove(Vector2.zero);
+                  for (int i = 0; i < pads.Count; i++)
+                  {
+                      if (pads[i].finger != int.MinValue) ReleasePad(pads[i]);
+                  }
+              }
+
+              private static bool FingerAlive(int id)
+              {
+                  for (int i = 0; i < Input.touchCount; i++)
+                  {
+                      Touch t = Input.GetTouch(i);
+                      if (t.fingerId == id) return t.phase != TouchPhase.Ended && t.phase != TouchPhase.Canceled;
+                  }
+                  return false;
+              }
+
+              private bool Hit(Pad pad, Vector2 p)
+              {
+                  pad.rect.GetWorldCorners(corners);
+                  float pad2 = pad.pad;
+                  return p.x >= corners[0].x - pad2 && p.x <= corners[2].x + pad2 &&
+                         p.y >= corners[0].y - pad2 && p.y <= corners[2].y + pad2;
+              }
+
+              private static float LookScale()
+              {
+                  float dpi = Screen.dpi;
+                  float dpiScale = dpi > 1f ? 160f / dpi : 1f;
+                  return 0.16f * Mathf.Clamp(dpiScale, 0.25f, 1.5f);
+              }
+
+              private float JoystickRadius()
+              {
+                  float scale = canvas != null ? canvas.scaleFactor : 1f;
+                  return RingUnits * 0.5f * scale * 0.8f;
+              }
+
+              private Vector2 ClampOrigin(Vector2 p)
+              {
+                  float scale = canvas != null ? canvas.scaleFactor : 1f;
+                  float r = RingUnits * 0.5f * scale * 0.5f;
+                  return new Vector2(Mathf.Clamp(p.x, r, Screen.width - r), Mathf.Clamp(p.y, r, Screen.height - r));
+              }
+
+              private Vector2 IdleJoystickScreen()
+              {
+                  Rect sa = lastSafe;
+                  return new Vector2(sa.xMin + sa.width * 0.13f + 40f, sa.yMin + sa.height * 0.28f);
+              }
+
+              private Vector2 ScreenToHud(Vector2 screen)
+              {
+                  Vector2 local;
+                  RectTransformUtility.ScreenPointToLocalPointInRectangle(gameplay, screen, null, out local);
+                  return local;
+              }
+
+              private void UpdateJoystick()
+              {
+                  Vector2 m = moveTarget.sqrMagnitude < 0.0001f
+                      ? Vector2.zero
+                      : Vector2.Lerp(TouchInput.Move, moveTarget, 1f - Mathf.Exp(-30f * Time.unscaledDeltaTime));
+                  TouchInput.SetMove(m);
+
+                  if (joyRing == null || joyKnob == null) return;
+                  bool active = joyFinger != int.MinValue;
+                  joyRing.anchoredPosition = ScreenToHud(active ? joyOrigin : IdleJoystickScreen());
+                  float unitsPerPixel = canvas != null && canvas.scaleFactor > 0f ? 1f / canvas.scaleFactor : 1f;
+                  Vector2 offsetPx = active ? Vector2.ClampMagnitude(joyPos - joyOrigin, JoystickRadius()) : Vector2.zero;
+                  joyKnob.anchoredPosition = offsetPx * unitsPerPixel;
+              }
+
+              // ------------------------------------------------------------------- build
+
+              private void Build()
+              {
+                  built = true;
+                  circle = MakeSprite(192, p => Circle(p, new Vector2(64f, 64f), 62f));
+                  ringSprite = MakeSprite(192, p => Mathf.Abs(Circle(p, new Vector2(64f, 64f), 58f)) - 1.6f);
+                  hand = MakeSprite(192, HandShape);
+                  silhouette = MakeSprite(192, SilhouetteShape);
+                  wrench = MakeSprite(192, WrenchShape);
+                  frame = MakeSprite(192, p => Mathf.Abs(RoundedBox(p, new Vector2(64f, 64f), new Vector2(60f, 60f), 18f) + 2.5f) - 2f);
+                  crosshair = MakeSprite(192, CrosshairShape);
+                  eye = MakeSprite(192, EyeShape);
+                  pauseIcon = MakeSprite(192, p => Mathf.Min(
+                      Capsule(p, new Vector2(50f, 40f), new Vector2(50f, 88f), 8f),
+                      Capsule(p, new Vector2(78f, 40f), new Vector2(78f, 88f), 8f)));
+
+                  if (UnityEngine.Object.FindFirstObjectByType<EventSystem>() == null)
+                  {
+                      new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
+                  }
+
+                  var canvasGo = new GameObject("TouchUI", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
+                  canvasGo.transform.SetParent(transform, false);
+                  canvas = canvasGo.GetComponent<Canvas>();
+                  canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+                  canvas.sortingOrder = 32000;
+                  var scaler = canvasGo.GetComponent<CanvasScaler>();
+                  scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+                  scaler.referenceResolution = new Vector2(1920f, 1080f);
+                  scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+                  scaler.matchWidthOrHeight = 0.5f;
+                  root = canvasGo;
+
+                  gameplay = NewRect("GameplayControls", root.transform);
+                  Stretch(gameplay);
+                  safe = NewRect("SafeArea", gameplay);
+                  Stretch(safe);
+                  ApplySafeArea();
+
+                  BuildJoystick();
+                  BuildButtons();
+
+                  Refresh();
+              }
+
+              private void ApplySafeArea()
+              {
+                  Rect sa = Screen.safeArea;
+                  lastSafe = sa;
+                  if (Screen.width <= 0 || Screen.height <= 0 || safe == null) return;
+                  safe.anchorMin = new Vector2(sa.xMin / Screen.width, sa.yMin / Screen.height);
+                  safe.anchorMax = new Vector2(sa.xMax / Screen.width, sa.yMax / Screen.height);
+                  safe.offsetMin = Vector2.zero;
+                  safe.offsetMax = Vector2.zero;
+              }
+
+              private void BuildJoystick()
+              {
+                  joyRing = NewRect("JoystickRing", gameplay);
+                  joyRing.anchorMin = new Vector2(0.5f, 0.5f);
+                  joyRing.anchorMax = new Vector2(0.5f, 0.5f);
+                  joyRing.pivot = new Vector2(0.5f, 0.5f);
+                  joyRing.sizeDelta = new Vector2(RingUnits, RingUnits);
+                  var fill = joyRing.gameObject.AddComponent<Image>();
+                  fill.sprite = circle;
+                  fill.color = new Color(1f, 1f, 1f, 0.10f);
+                  fill.raycastTarget = false;
+
+                  var line = NewRect("Line", joyRing);
+                  Stretch(line);
+                  var lineImage = line.gameObject.AddComponent<Image>();
+                  lineImage.sprite = ringSprite;
+                  lineImage.color = new Color(1f, 1f, 1f, 0.55f);
+                  lineImage.raycastTarget = false;
+
+                  joyKnob = NewRect("Knob", joyRing);
+                  joyKnob.anchorMin = new Vector2(0.5f, 0.5f);
+                  joyKnob.anchorMax = new Vector2(0.5f, 0.5f);
+                  joyKnob.pivot = new Vector2(0.5f, 0.5f);
+                  joyKnob.sizeDelta = new Vector2(KnobUnits, KnobUnits);
+                  var knobImage = joyKnob.gameObject.AddComponent<Image>();
+                  knobImage.sprite = circle;
+                  knobImage.color = new Color(1f, 1f, 1f, 0.92f);
+                  knobImage.raycastTarget = false;
+                  AddShadow(joyKnob.gameObject);
+              }
+
+              private void BuildButtons()
+              {
+                  Color white = new Color(1f, 1f, 1f, 0.92f);
+                  Vector2 topLeft = new Vector2(0f, 1f);
+                  Vector2 topRight = new Vector2(1f, 1f);
+
+                  // top-left: pause, crouch, trap removal (wrench)
+                  RectTransform pause = Icon("PauseButton", pauseIcon, topLeft, new Vector2(75f, -75f), 84f, white);
+                  AddPad(pause, 36f, () => TouchInput.PressPause(), null);
+
+                  RectTransform crouch = Icon("CrouchButton", silhouette, topLeft, new Vector2(75f, -205f), 120f, white);
+                  AddPad(crouch, 30f, () => TouchInput.PressCrouch(), null);
+
+                  RectTransform trap = Icon("TrapButton", frame, topLeft, new Vector2(240f, -82f), 108f, white);
+                  var wrenchRect = NewRect("Wrench", trap);
+                  wrenchRect.anchorMin = new Vector2(0.5f, 0.5f);
+                  wrenchRect.anchorMax = new Vector2(0.5f, 0.5f);
+                  wrenchRect.pivot = new Vector2(0.5f, 0.5f);
+                  wrenchRect.sizeDelta = new Vector2(70f, 70f);
+                  var wrenchImage = wrenchRect.gameObject.AddComponent<Image>();
+                  wrenchImage.sprite = wrench;
+                  wrenchImage.color = white;
+                  wrenchImage.raycastTarget = false;
+                  AddPad(trap, 24f,
+                      () => { TouchInput.PressSecondary(); TouchInput.SecondaryHeld = true; },
+                      () => { TouchInput.SecondaryHeld = false; });
+
+                  // top-right: hand (interact) + shoot + hide
+                  RectTransform handButton = Icon("HandButton", hand, topRight, new Vector2(-175f, -190f), 230f, white);
+                  AddPad(handButton, 40f,
+                      () => { TouchInput.PressPrimary(); TouchInput.PrimaryHeld = true; },
+                      () => { TouchInput.PrimaryHeld = false; });
+
+                  RectTransform shoot = Icon("ShootButton", crosshair, topRight, new Vector2(-95f, -420f), 104f, white);
+                  AddPad(shoot, 30f, () => TouchInput.PressShoot(), null);
+
+                  RectTransform hide = Icon("HideButton", eye, topRight, new Vector2(-95f, -560f), 104f, white);
+                  AddPad(hide, 30f, () => TouchInput.PressHide(), null);
+
+                  // bottom centre: DROP
+                  RectTransform drop = MakeDropLabel();
+                  AddPad(drop, 20f, () => TouchInput.PressDrop(), null);
+              }
+
+              private RectTransform Icon(string name, Sprite sprite, Vector2 anchor, Vector2 position, float size, Color color)
+              {
+                  var rect = NewRect(name, safe);
+                  rect.anchorMin = anchor;
+                  rect.anchorMax = anchor;
+                  rect.pivot = new Vector2(0.5f, 0.5f);
+                  rect.anchoredPosition = position;
+                  rect.sizeDelta = new Vector2(size, size);
+                  var image = rect.gameObject.AddComponent<Image>();
+                  image.sprite = sprite;
+                  image.color = color;
+                  image.raycastTarget = false;
+                  AddShadow(rect.gameObject);
+                  return rect;
+              }
+
+              private static void AddShadow(GameObject go)
+              {
+                  var shadow = go.AddComponent<Shadow>();
+                  shadow.effectColor = new Color(0f, 0f, 0f, 0.55f);
+                  shadow.effectDistance = new Vector2(3f, -3f);
+              }
+
+              private void AddPad(RectTransform rect, float padding, Action down, Action up)
+              {
+                  var pad = new Pad { rect = rect, pad = padding };
+                  pad.down = () =>
+                  {
+                      rect.localScale = Vector3.one * 0.9f;
+                      if (down != null) down();
+                  };
+                  pad.up = () =>
+                  {
+                      rect.localScale = Vector3.one;
+                      if (up != null) up();
+                  };
+                  pads.Add(pad);
+              }
+
+              private RectTransform MakeDropLabel()
+              {
+                  var rect = NewRect("DropButton", safe);
+                  rect.anchorMin = new Vector2(0.5f, 0f);
+                  rect.anchorMax = new Vector2(0.5f, 0f);
+                  rect.pivot = new Vector2(0.5f, 0f);
+                  rect.anchoredPosition = new Vector2(0f, 40f);
+                  rect.sizeDelta = new Vector2(480f, 140f);
+
+                  TMP_FontAsset menuFont = FindMenuFont();
+                  if (menuFont != null)
+                  {
+                      var label = rect.gameObject.AddComponent<TextMeshProUGUI>();
+                      label.font = menuFont;
+                      label.text = "DROP";
+                      label.fontSize = 84f;
+                      label.alignment = TextAlignmentOptions.Center;
+                      label.color = new Color(1f, 1f, 1f, 0.95f);
+                      label.raycastTarget = false;
+                  }
+                  else
+                  {
+                      var label = rect.gameObject.AddComponent<Text>();
+                      label.font = LoadFont();
+                      label.text = "DROP";
+                      label.fontSize = 84;
+                      label.fontStyle = FontStyle.Italic;
+                      label.alignment = TextAnchor.MiddleCenter;
+                      label.color = new Color(1f, 1f, 1f, 0.95f);
+                      label.horizontalOverflow = HorizontalWrapMode.Overflow;
+                      label.verticalOverflow = VerticalWrapMode.Overflow;
+                      label.raycastTarget = false;
+                      AddShadow(rect.gameObject);
+                  }
+                  return rect;
+              }
+
+              // The cursive font of the game's own menus.
+              private static TMP_FontAsset FindMenuFont()
+              {
+                  TMP_FontAsset best = null;
+                  TMP_Text[] all = Resources.FindObjectsOfTypeAll<TMP_Text>();
+                  for (int i = 0; i < all.Length; i++)
+                  {
+                      TMP_Text t = all[i];
+                      if (t == null || t.font == null || !t.gameObject.scene.IsValid()) continue;
+                      best = t.font;
+                      if (t.text == "Options" || t.text == "Back" || t.text == "Resume") break;
+                  }
+                  return best;
+              }
+
+              private static Font LoadFont()
+              {
+                  try
+                  {
+                      var f = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+                      if (f != null) return f;
+                  }
+                  catch { }
+                  try { return Font.CreateDynamicFontFromOSFont(new[] { "Snell Roundhand", "Georgia", "Helvetica" }, 64); }
+                  catch { return null; }
+              }
+
+              private static void Stretch(RectTransform rect)
+              {
+                  rect.anchorMin = Vector2.zero;
+                  rect.anchorMax = Vector2.one;
+                  rect.offsetMin = Vector2.zero;
+                  rect.offsetMax = Vector2.zero;
+              }
+
+              private static RectTransform NewRect(string name, Transform parent)
+              {
+                  var go = new GameObject(name, typeof(RectTransform));
+                  go.transform.SetParent(parent, false);
+                  return (RectTransform)go.transform;
+              }
+
+              // ------------------------------------------------------------------ shapes
+              // All shapes are signed distance functions in a 128 x 128 space (y goes up).
+
+              private static Sprite MakeSprite(int size, Func<Vector2, float> sdf)
+              {
+                  var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+                  tex.wrapMode = TextureWrapMode.Clamp;
+                  tex.filterMode = FilterMode.Bilinear;
+                  var pixels = new Color32[size * size];
+                  float s = size / 128f;
+                  for (int y = 0; y < size; y++)
+                  {
+                      for (int x = 0; x < size; x++)
+                      {
+                          var p = new Vector2((x + 0.5f) / s, (y + 0.5f) / s);
+                          float alpha = Mathf.Clamp01(0.5f - sdf(p) * s);
+                          pixels[y * size + x] = new Color32(255, 255, 255, (byte)(alpha * 255f));
+                      }
+                  }
+                  tex.SetPixels32(pixels);
+                  tex.Apply();
+                  return Sprite.Create(tex, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), 100f);
+              }
+
+              private static float Circle(Vector2 p, Vector2 c, float r)
+              {
+                  return (p - c).magnitude - r;
+              }
+
+              private static float HandShape(Vector2 p)
+              {
+                  float d = RoundedBox(p, new Vector2(64f, 52f), new Vector2(30f, 27f), 12f);
+                  d = Mathf.Min(d, Capsule(p, new Vector2(43f, 76f), new Vector2(43f, 107f), 7f));
+                  d = Mathf.Min(d, Capsule(p, new Vector2(57f, 78f), new Vector2(57f, 114f), 7f));
+                  d = Mathf.Min(d, Capsule(p, new Vector2(71f, 78f), new Vector2(71f, 111f), 7f));
+                  d = Mathf.Min(d, Capsule(p, new Vector2(85f, 73f), new Vector2(85f, 102f), 6.5f));
+                  d = Mathf.Min(d, Capsule(p, new Vector2(38f, 57f), new Vector2(21f, 82f), 9f));
+                  return d;
+              }
+
+              private static float SilhouetteShape(Vector2 p)
+              {
+                  float d = Circle(p, new Vector2(64f, 112f), 11f);
+                  d = Mathf.Min(d, RoundedBox(p, new Vector2(64f, 80f), new Vector2(15f, 21f), 9f));
+                  d = Mathf.Min(d, Capsule(p, new Vector2(46f, 96f), new Vector2(43f, 56f), 6.5f));
+                  d = Mathf.Min(d, Capsule(p, new Vector2(82f, 96f), new Vector2(85f, 56f), 6.5f));
+                  d = Mathf.Min(d, Capsule(p, new Vector2(57f, 60f), new Vector2(57f, 14f), 7.5f));
+                  d = Mathf.Min(d, Capsule(p, new Vector2(71f, 60f), new Vector2(71f, 14f), 7.5f));
+                  return d;
+              }
+
+              private static float WrenchShape(Vector2 p)
+              {
+                  float handle = Capsule(p, new Vector2(30f, 30f), new Vector2(82f, 82f), 9f);
+                  float head = Circle(p, new Vector2(92f, 92f), 24f);
+                  float notch = Circle(p, new Vector2(106f, 106f), 13f);
+                  return Mathf.Min(handle, Mathf.Max(head, -notch));
+              }
+
+              private static float CrosshairShape(Vector2 p)
+              {
+                  Vector2 c = new Vector2(64f, 64f);
+                  float d = Mathf.Abs(Circle(p, c, 30f)) - 3.5f;
+                  d = Mathf.Min(d, Capsule(p, new Vector2(64f, 18f), new Vector2(64f, 40f), 3.5f));
+                  d = Mathf.Min(d, Capsule(p, new Vector2(64f, 88f), new Vector2(64f, 110f), 3.5f));
+                  d = Mathf.Min(d, Capsule(p, new Vector2(18f, 64f), new Vector2(40f, 64f), 3.5f));
+                  d = Mathf.Min(d, Capsule(p, new Vector2(88f, 64f), new Vector2(110f, 64f), 3.5f));
+                  d = Mathf.Min(d, Circle(p, c, 4.5f));
+                  return d;
+              }
+
+              private static float EyeShape(Vector2 p)
+              {
+                  float lens = Mathf.Max(Circle(p, new Vector2(64f, 36f), 52f), Circle(p, new Vector2(64f, 92f), 52f));
+                  float outline = Mathf.Abs(lens + 3f) - 3f;
+                  float iris = Circle(p, new Vector2(64f, 64f), 15f);
+                  return Mathf.Min(outline, iris);
+              }
+
+              private static float RoundedBox(Vector2 p, Vector2 center, Vector2 half, float radius)
+              {
+                  Vector2 d = new Vector2(Mathf.Abs(p.x - center.x), Mathf.Abs(p.y - center.y)) - half + new Vector2(radius, radius);
+                  return Mathf.Sqrt(Mathf.Max(d.x, 0f) * Mathf.Max(d.x, 0f) + Mathf.Max(d.y, 0f) * Mathf.Max(d.y, 0f))
+                      + Mathf.Min(Mathf.Max(d.x, d.y), 0f) - radius;
+              }
+
+              private static float Capsule(Vector2 p, Vector2 a, Vector2 b, float radius)
+              {
+                  Vector2 pa = p - a;
+                  Vector2 ba = b - a;
+                  float h = Mathf.Clamp01(Vector2.Dot(pa, ba) / Vector2.Dot(ba, ba));
+                  return (pa - ba * h).magnitude - radius;
+              }
+          }
+          ''',
+              "MobileGraphics.cs": r'''using System;
+          using System.Collections.Generic;
+          using UnityEngine;
+          using UnityEngine.Rendering.PostProcessing;
+          using UnityEngine.SceneManagement;
+
+          // Helpers for the mobile build.
+          public static class MobileUtil
+          {
+              // True on iOS / Android, or on desktop when started with -touchui (or the "TouchUI" pref is 1).
+              public static bool IsTouchBuild()
+              {
+                  if (Application.isMobilePlatform) return true;
+                  try
+                  {
+                      foreach (string arg in Environment.GetCommandLineArgs())
+                      {
+                          if (string.Equals(arg, "-touchui", StringComparison.OrdinalIgnoreCase)) return true;
+                      }
+                  }
+                  catch { }
+                  return PlayerPrefs.GetInt("TouchUI", 0) == 1;
+              }
+          }
+
+          // "Mobile Graphics" option (PlayerPrefs key "MobileGraphics", toggle in the main menu next to "Dark option").
+          // Cuts the things that make the game stutter or crash on phones: post-processing, real-time shadows,
+          // extra pixel lights, anti-aliasing, HDR, anisotropic filtering and full-size textures.
+          public class MobileGraphics : MonoBehaviour
+          {
+              private static MobileGraphics instance;
+              private readonly List<PostProcessLayer> disabledLayers = new List<PostProcessLayer>();
+              private bool lastOn;
+              private int lastScene = -1;
+              private int lastQuality = -1;
+              private float timer;
+
+              [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+              private static void Boot()
+              {
+                  if (instance != null) return;
+                  var go = new GameObject("MobileGraphics");
+                  DontDestroyOnLoad(go);
+                  instance = go.AddComponent<MobileGraphics>();
+              }
+
+              private void Update()
+              {
+                  timer += Time.unscaledDeltaTime;
+                  if (timer < 0.5f) return;
+                  timer = 0f;
+
+                  bool on = PlayerPrefs.GetInt("MobileGraphics", 0) == 1;
+                  int scene = SceneManager.GetActiveScene().buildIndex;
+                  int quality = QualitySettings.GetQualityLevel();
+
+                  if (on)
+                  {
+                      if (!lastOn || scene != lastScene || quality != lastQuality)
+                      {
+                          Apply();
+                          lastScene = scene;
+                          lastQuality = QualitySettings.GetQualityLevel();
+                      }
+                  }
+                  else if (lastOn)
+                  {
+                      Restore();
+                      lastScene = scene;
+                      lastQuality = QualitySettings.GetQualityLevel();
+                  }
+                  lastOn = on;
+              }
+
+              private void Apply()
+              {
+                  QualitySettings.shadows = ShadowQuality.Disable;
+                  QualitySettings.pixelLightCount = 1;
+                  QualitySettings.antiAliasing = 0;
+                  QualitySettings.anisotropicFiltering = AnisotropicFiltering.Disable;
+                  QualitySettings.realtimeReflectionProbes = false;
+                  QualitySettings.softParticles = false;
+                  QualitySettings.skinWeights = SkinWeights.OneBone;
+                  QualitySettings.lodBias = Mathf.Min(QualitySettings.lodBias, 0.7f);
+                  QualitySettings.globalTextureMipmapLimit = 1;
+
+                  foreach (Camera cam in Camera.allCameras)
+                  {
+                      cam.allowHDR = false;
+                      cam.allowMSAA = false;
+                  }
+
+                  foreach (Light l in UnityEngine.Object.FindObjectsByType<Light>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                  {
+                      l.shadows = LightShadows.None;
+                  }
+
+                  foreach (PostProcessLayer layer in UnityEngine.Object.FindObjectsByType<PostProcessLayer>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                  {
+                      if (layer != null && layer.enabled)
+                      {
+                          layer.enabled = false;
+                          disabledLayers.Add(layer);
+                      }
+                  }
+              }
+
+              private void Restore()
+              {
+                  QualitySettings.SetQualityLevel(Mathf.Clamp(PlayerPrefs.GetInt("Quality", 3), 0, QualitySettings.names.Length - 1), true);
+                  foreach (PostProcessLayer layer in disabledLayers)
+                  {
+                      if (layer != null) layer.enabled = true;
+                  }
+                  disabledLayers.Clear();
+              }
+          }
+          ''',
+              "Menu_Seed.Ported.cs": r'''using System;
+          using System.Collections;
+          using System.Collections.Generic;
+          using TMPro;
+          using UnityEngine;
+          using UnityEngine.AI;
+          using UnityEngine.SceneManagement;
+          using UnityEngine.UI;
+
+          // Ported from Annotated-Pseudocode/Menu_Seed.c (Granny Legacy, IL2CPP x64).
+          // Mobile fix: on touch devices the seed field is tappable (it used to stay non-interactable until a
+          // hidden "type seed" button was pressed with a mouse) and uses a keyboard that has a Done / return key.
+          public partial class Menu_Seed
+          {
+          	public Menu_Seed() { SeedPrefKey = "GameSeed"; }
+          	private float typingSince;
+          	private void Start()
+          	{
+          		if (string.IsNullOrEmpty(SeedPrefKey)) SeedPrefKey = "GameSeed";
+          		if (SeedInput != null)
+          		{
+          			SeedInput.contentType = TMP_InputField.ContentType.IntegerNumber;
+          			SeedInput.characterLimit = 9;
+          			SeedInput.text = PlayerPrefs.GetInt(SeedPrefKey, 0).ToString();
+          			if (MobileUtil.IsTouchBuild())
+          			{
+          				SeedInput.interactable = true;
+          				SeedInput.keyboardType = TouchScreenKeyboardType.NumbersAndPunctuation;
+          				SeedInput.onSelect.AddListener(OnSeedSelected);
+          				SeedInput.onEndEdit.AddListener(OnSeedEndEdit);
+          			}
+          			else
+          			{
+          				SeedInput.interactable = false;
+          			}
+          		}
+          		if (RandomToggle != null) RandomToggle.SetIsOnWithoutNotify(PlayerPrefs.GetInt("RandomSeed", 0) == 1);
+          	}
+          	private void Update()
+          	{
+          		int random = RandomToggle != null && RandomToggle.isOn ? 1 : 0;
+          		if (PlayerPrefs.GetInt("RandomSeed", 0) != random) { PlayerPrefs.SetInt("RandomSeed", random); PlayerPrefs.Save(); }
+          		if (IsTypingSeed && (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.Escape))) ExitTypingModeAndSave();
+          		if (IsTypingSeed && MobileUtil.IsTouchBuild() && SeedInput != null && Time.unscaledTime - typingSince > 0.75f
+          			&& !SeedInput.isFocused && !TouchScreenKeyboard.visible) ExitTypingModeAndSave();
+          		if (SavingOrNo != null) SavingOrNo.SetActive(IsTypingSeed);
+          	}
+          	// Touch: tapping the field turns "Random" off and starts typing.
+          	private void OnSeedSelected(string _)
+          	{
+          		if (RandomToggle != null && RandomToggle.isOn) RandomToggle.SetIsOnWithoutNotify(false);
+          		IsTypingSeed = true;
+          		typingSince = Time.unscaledTime;
+          	}
+          	private void OnSeedEndEdit(string _)
+          	{
+          		if (IsTypingSeed) ExitTypingModeAndSave();
+          	}
+          	public void BeginTypingSeed()
+          	{
+          		if (RandomToggle != null && RandomToggle.isOn) return;
+          		IsTypingSeed = true; Cursor.visible = false; typingSince = Time.unscaledTime;
+          		if (SeedInput != null) { SeedInput.interactable = true; SeedInput.ActivateInputField(); SeedInput.Select(); }
+          	}
+          	public void ExitTypingModeAndSave()
+          	{
+          		IsTypingSeed = false; Cursor.visible = true; Cursor.lockState = CursorLockMode.Confined;
+          		int seed = 0;
+          		if (SeedInput != null)
+          		{
+          			int.TryParse((SeedInput.text ?? "").Trim(), out seed);
+          			if (!MobileUtil.IsTouchBuild()) SeedInput.interactable = false;
+          		}
+          		PlayerPrefs.SetInt(SeedPrefKey, seed); PlayerPrefs.Save();
+          	}
+          }
+          ''',
+          }
+          DECOMPILE_INTRO = r'''using System.Collections;
+          using UnityEngine;
+          using UnityEngine.UI;
+
+          // Start-up splash: just the text "by latrik" on black (replaces the old "Decompile made by Claude" screen).
+          public class DecompileIntro : MonoBehaviour
+          {
+              public static bool Done;
+
+              private static bool shown;
+              private bool runner;
+
+              [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+              private static void Boot()
+              {
+                  if (!shown) Spawn();
+              }
+
+              // If an old instance is still attached to a scene object, it just starts the splash once.
+              private void Awake()
+              {
+                  if (!shown && !runner) Spawn();
+              }
+
+              private static void Spawn()
+              {
+                  shown = true;
+                  var go = new GameObject("LatrikSplash");
+                  DontDestroyOnLoad(go);
+                  var splash = go.AddComponent<DecompileIntro>();
+                  splash.runner = true;
+                  splash.StartCoroutine(splash.Run());
+              }
+
+              private IEnumerator Run()
+              {
+                  var canvasGo = new GameObject("SplashCanvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster), typeof(CanvasGroup));
+                  canvasGo.transform.SetParent(transform, false);
+                  var canvas = canvasGo.GetComponent<Canvas>();
+                  canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+                  canvas.sortingOrder = 32767;
+                  var scaler = canvasGo.GetComponent<CanvasScaler>();
+                  scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+                  scaler.referenceResolution = new Vector2(1920f, 1080f);
+                  scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+                  scaler.matchWidthOrHeight = 0.5f;
+                  var group = canvasGo.GetComponent<CanvasGroup>();
+                  group.alpha = 0f;
+
+                  var bgGo = new GameObject("Black", typeof(RectTransform), typeof(Image));
+                  bgGo.transform.SetParent(canvasGo.transform, false);
+                  var bgRect = (RectTransform)bgGo.transform;
+                  bgRect.anchorMin = Vector2.zero;
+                  bgRect.anchorMax = Vector2.one;
+                  bgRect.offsetMin = Vector2.zero;
+                  bgRect.offsetMax = Vector2.zero;
+                  var bg = bgGo.GetComponent<Image>();
+                  bg.color = Color.black;
+                  bg.raycastTarget = true;
+
+                  var textGo = new GameObject("Text", typeof(RectTransform), typeof(Text));
+                  textGo.transform.SetParent(canvasGo.transform, false);
+                  var textRect = (RectTransform)textGo.transform;
+                  textRect.anchorMin = new Vector2(0.5f, 0.5f);
+                  textRect.anchorMax = new Vector2(0.5f, 0.5f);
+                  textRect.pivot = new Vector2(0.5f, 0.5f);
+                  textRect.sizeDelta = new Vector2(1200f, 240f);
+                  var text = textGo.GetComponent<Text>();
+                  text.font = LoadFont();
+                  text.text = "by latrik";
+                  text.fontSize = 110;
+                  text.fontStyle = FontStyle.Italic;
+                  text.alignment = TextAnchor.MiddleCenter;
+                  text.color = Color.white;
+                  text.horizontalOverflow = HorizontalWrapMode.Overflow;
+                  text.verticalOverflow = VerticalWrapMode.Overflow;
+                  text.raycastTarget = false;
+
+                  yield return Fade(group, 0f, 1f, 0.6f);
+                  yield return new WaitForSecondsRealtime(1.6f);
+                  yield return Fade(group, 1f, 0f, 0.6f);
+
+                  Done = true;
+                  Destroy(gameObject);
+              }
+
+              private static IEnumerator Fade(CanvasGroup group, float from, float to, float seconds)
+              {
+                  float t = 0f;
+                  while (t < seconds)
+                  {
+                      t += Time.unscaledDeltaTime;
+                      group.alpha = Mathf.Lerp(from, to, Mathf.Clamp01(t / seconds));
+                      yield return null;
+                  }
+                  group.alpha = to;
+              }
+
+              private static Font LoadFont()
+              {
+                  try
+                  {
+                      var script = Font.CreateDynamicFontFromOSFont(new[] { "Snell Roundhand", "Zapfino", "Apple Chancery", "Georgia" }, 110);
+                      if (script != null) return script;
+                  }
+                  catch { }
+                  try
+                  {
+                      var f = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+                      if (f != null) return f;
+                  }
+                  catch { }
+                  return null;
+              }
+          }
+          '''
+          MAINMENU_INSERT = r'''    // Added for mobile: a "Mobile Graphics" toggle placed next to "Dark option". Saved as "MobileGraphics";
+              // MobileGraphics.cs applies it (lighter rendering for phones that stutter or crash).
+              private Toggle MobileGraphicsToggle;
+              private Toggle CreateMobileGraphicsToggle()
+              {
+                  if (Smooth == null) return null;
+                  var copy = UnityEngine.Object.Instantiate(Smooth.gameObject, Smooth.transform.parent);
+                  copy.name = "Option_MobileGraphics";
+                  var source = (RectTransform)Smooth.transform;
+                  var rect = (RectTransform)copy.transform;
+                  rect.anchoredPosition = new Vector2(source.anchoredPosition.x + 470f, source.anchoredPosition.y);
+                  var label = copy.transform.Find("TextOption");
+                  if (label != null && label.TryGetComponent(out TMP_Text labelText)) labelText.text = "Mobile Graphics";
+                  var hover = copy.GetComponent<HoverTextActivato>();
+                  if (hover != null) UnityEngine.Object.Destroy(hover);
+                  var toggle = copy.GetComponent<Toggle>();
+                  toggle.onValueChanged = new Toggle.ToggleEvent();
+                  toggle.onValueChanged.AddListener(_ => OnClickSound());
+                  return toggle;
+              }
+
+              // Added for mobile: a BACK button in the top-right corner of the options page (there is no ESC key on iOS).
+              private GameObject mobileBack;
+              private void CreateMobileBackButton()
+              {
+                  if (!MobileUtil.IsTouchBuild() || SecondP == null || mobileBack != null) return;
+                  Canvas parentCanvas = SecondP.GetComponentInParent<Canvas>(true);
+                  if (parentCanvas == null) return;
+                  Transform host = parentCanvas.rootCanvas.transform;
+
+                  TMP_Text template = null;
+                  foreach (var t in Resources.FindObjectsOfTypeAll<TMP_Text>())
+                  {
+                      if (t != null && t.gameObject.scene.IsValid() && (t.text == "VISUALS" || t.text == "BACK")) { template = t; break; }
+                  }
+
+                  var go = new GameObject("MobileBackButton", typeof(RectTransform), typeof(Image), typeof(Button));
+                  go.transform.SetParent(host, false);
+                  var rect = (RectTransform)go.transform;
+                  rect.anchorMin = new Vector2(0.925f, 0.925f);
+                  rect.anchorMax = new Vector2(0.992f, 0.992f);
+                  rect.offsetMin = Vector2.zero;
+                  rect.offsetMax = Vector2.zero;
+                  var bg = go.GetComponent<Image>();
+                  bg.color = new Color(0f, 0f, 0f, 0.55f);
+                  go.GetComponent<Button>().targetGraphic = bg;
+                  go.GetComponent<Button>().onClick.AddListener(MobileBack);
+
+                  AddBackEdge(rect, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -3f), new Vector2(0f, 0f));
+                  AddBackEdge(rect, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 0f), new Vector2(0f, 3f));
+                  AddBackEdge(rect, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(0f, 0f), new Vector2(3f, 0f));
+                  AddBackEdge(rect, new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(-3f, 0f), new Vector2(0f, 0f));
+
+                  var labelGo = new GameObject("Label", typeof(RectTransform), typeof(TextMeshProUGUI));
+                  labelGo.transform.SetParent(go.transform, false);
+                  var labelRect = (RectTransform)labelGo.transform;
+                  labelRect.anchorMin = Vector2.zero;
+                  labelRect.anchorMax = Vector2.one;
+                  labelRect.offsetMin = new Vector2(6f, 4f);
+                  labelRect.offsetMax = new Vector2(-6f, -4f);
+                  var label = labelGo.GetComponent<TextMeshProUGUI>();
+                  if (template != null)
+                  {
+                      label.font = template.font;
+                      label.fontSharedMaterial = template.fontSharedMaterial;
+                  }
+                  label.text = "< BACK";
+                  label.enableAutoSizing = true;
+                  label.fontSizeMin = 10f;
+                  label.fontSizeMax = 60f;
+                  label.alignment = TextAlignmentOptions.Center;
+                  label.color = Color.white;
+                  label.raycastTarget = false;
+
+                  mobileBack = go;
+                  go.SetActive(false);
+              }
+
+              private static void AddBackEdge(RectTransform parent, Vector2 aMin, Vector2 aMax, Vector2 oMin, Vector2 oMax)
+              {
+                  var edge = new GameObject("Edge", typeof(RectTransform), typeof(Image));
+                  edge.transform.SetParent(parent, false);
+                  var r = (RectTransform)edge.transform;
+                  r.anchorMin = aMin;
+                  r.anchorMax = aMax;
+                  r.offsetMin = oMin;
+                  r.offsetMax = oMax;
+                  var image = edge.GetComponent<Image>();
+                  image.color = Color.white;
+                  image.raycastTarget = false;
+              }
+
+              private void UpdateMobileBack()
+              {
+                  if (mobileBack == null) return;
+                  bool show = SettingsSet && SecondP != null && SecondP.activeSelf && (MS == null || !MS.IsTypingSeed);
+                  SetObject(mobileBack, show);
+              }
+
+              // Same thing the ESC key does on the options page.
+              public void MobileBack()
+              {
+                  OnClickSound();
+                  SetObject(SecondP, false); SetObject(TipMenu, false); SetObject(FirstP, true);
+                  SetObject(CamHallway, true); SetObject(CamBackyard, false); SetObject(CamBasement, false);
+                  SetObject(ArachnoTDis, false); SettingsSet = false;
+              }
+
+          '''
+
+          if not CS_DIR.is_dir():
+              fail("Dossier introuvable : %s (le workflow doit tourner sur la branche du projet)" % CS_DIR)
+              sys.exit(1)
+
+          all_cs = [p for p in glob.glob("Assets/**/*.cs", recursive=True)]
+
+
+          def references(pattern, exclude_names):
+              rx = re.compile(pattern)
+              found = []
+              for p in all_cs:
+                  if os.path.basename(p) in exclude_names:
+                      continue
+                  txt, _ = read(p)
+                  if rx.search(txt):
+                      found.append(p)
+              return found
+
+
+          # 1) TouchControls.cs / MobileGraphics.cs / Menu_Seed.Ported.cs ------------
+          old_refs = references(r"\b(VirtualJoystick|LookPad|TapButton|HoldButton)\b", {"TouchControls.cs"})
+          if old_refs:
+              fail("Des scripts utilisent encore les anciennes classes tactiles : " + ", ".join(old_refs))
+
+          for name, body in NEW_FILES.items():
+              path = CS_DIR / name
+              crlf = False
+              if path.exists():
+                  crlf = read(path)[1]
+              if not balanced(body):
+                  fail("Accolades non equilibrees dans " + name)
+              plan(path, body, crlf)
+              info("Ecrit : %s" % path)
+
+          # 2) Splash "Decompile made by Claude" -> "by latrik" ----------------------
+          intro = CS_DIR / "DecompileIntro.cs"
+          intro_refs = references(r"\bDecompileIntro\b", {"DecompileIntro.cs"})
+          if intro.exists():
+              old_text, crlf = read(intro)
+              if intro_refs:
+                  # Another script depends on DecompileIntro: do not replace the class, only rename the text.
+                  new_text = re.sub(r"(?i)decompile made by claude", "by latrik", old_text)
+                  new_text = re.sub(r"(?i)made by claude", "by latrik", new_text)
+                  plan(intro, new_text, crlf)
+                  info("ATTENTION : DecompileIntro.cs est utilise par %s -> seulement le texte remplace (l'image du chat reste)." % ", ".join(intro_refs))
+                  print("----- DecompileIntro.cs (pour analyse) -----")
+                  print(old_text)
+              else:
+                  if not balanced(DECOMPILE_INTRO):
+                      fail("Accolades non equilibrees dans DecompileIntro.cs")
+                  plan(intro, DECOMPILE_INTRO, crlf)
+                  info("Ecrit : %s (splash = texte 'by latrik' seulement)" % intro)
+          else:
+              plan(intro, DECOMPILE_INTRO, False)
+              info("Cree : %s" % intro)
+
+          # 3) MainMenu.Ported.cs : Mobile Graphics + bouton Back --------------------
+          mm_path = CS_DIR / "MainMenu.Ported.cs"
+          if not mm_path.exists():
+              fail("MainMenu.Ported.cs introuvable")
+          else:
+              text, crlf = read(mm_path)
+              if "CreateMobileGraphicsToggle" in text:
+                  info("MainMenu.Ported.cs : deja patche, rien a faire")
+              else:
+                  steps = []
+
+                  def sub_once(label, pattern, repl, flags=re.M):
+                      global text
+                      new, n = re.subn(pattern, repl, text, count=1, flags=flags)
+                      if n != 1:
+                          fail("MainMenu.Ported.cs : ancrage introuvable (%s)" % label)
+                      else:
+                          text = new
+                          steps.append(label)
+
+                  sub_once(
+                      "ajout du toggle dans savedToggles",
+                      r'(new MenuToggle\(DarkOptionToggle = CreateDarkOptionToggle\(\), "DarkOption"\),)',
+                      lambda m: m.group(1) + '\n\t\t\tnew MenuToggle(MobileGraphicsToggle = CreateMobileGraphicsToggle(), "MobileGraphics"),',
+                  )
+                  sub_once(
+                      "creation du bouton Back dans Start",
+                      r'^([ \t]*)RestoreAchievementColors\(\);',
+                      lambda m: m.group(0) + "\n" + m.group(1) + "CreateMobileBackButton();",
+                  )
+                  sub_once(
+                      "mise a jour du bouton Back dans Update",
+                      r'^([ \t]*)if \(CoinAmount != null\)',
+                      lambda m: m.group(1) + "UpdateMobileBack();\n" + m.group(0),
+                  )
+                  sub_once(
+                      "ajout des methodes",
+                      r'^([ \t]*)private void ApplyOptions\(\)',
+                      lambda m: MAINMENU_INSERT + "\n" + m.group(0),
+                  )
+                  if not balanced(text):
+                      fail("MainMenu.Ported.cs : accolades non equilibrees apres patch")
+                  plan(mm_path, text, crlf)
+                  info("Patche : MainMenu.Ported.cs (%s)" % ", ".join(steps))
+
+          # ------------------------------------------------------------------ write
+          if ERRORS:
+              print("")
+              print("Aucun fichier modifie : %d erreur(s)." % len(ERRORS))
+              sys.exit(1)
+
+          if DRY:
+              info("DRY RUN : rien n'est ecrit.")
+          else:
+              for path, (text, crlf) in PLANNED.items():
+                  if crlf:
+                      text = text.replace("\n", "\r\n")
+                  Path(path).parent.mkdir(parents=True, exist_ok=True)
+                  Path(path).write_bytes(text.encode("utf-8"))
+
+          summary = os.environ.get("GITHUB_STEP_SUMMARY")
+          if summary:
+              with open(summary, "a", encoding="utf-8") as f:
+                  f.write("### Modifications appliquees\n")
+                  for line in SUMMARY:
+                      f.write("- " + line + "\n")
+
+          PY
+
+      - name: Commit and push to main
+        if: ${{ !inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A Assets
+          if git diff --cached --quiet; then
+            echo "Rien a commit (deja applique)." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git commit -q -m "Mobile UI: controles tactiles, bouton Back, seed au toucher, Mobile Graphics, splash by latrik"
+          git pull -q --rebase origin "${GITHUB_REF_NAME}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+          echo "Pousse sur ${GITHUB_REF_NAME}. Relance ton build iOS." | tee -a "$GITHUB_STEP_SUMMARY"
