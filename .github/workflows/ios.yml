@@ -14,7 +14,7 @@ permissions:
 jobs:
   ios-ipa:
     name: Unity iOS -> Xcode -> IPA
-    runs-on: macos-latest
+    runs-on: macos-13
     timeout-minutes: 180
     env:
       UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
