@@ -93,6 +93,7 @@ public partial class MainMenu
 			new MenuToggle(Trap, "PoisonTrap"), new MenuToggle(ExTraps, "MoreTraps"),
 			new MenuToggle(Flash, "FlashL"), new MenuToggle(Smooth, "SmoothM"),
 			new MenuToggle(DarkOptionToggle = CreateDarkOptionToggle(), "DarkOption"),
+			new MenuToggle(MobileGraphicsToggle = CreateMobileGraphicsToggle(), "MobileGraphics"),
 			new MenuToggle(Lights, "LightsHouse"), new MenuToggle(Slendrina, "SlendrinaEnemy"),
 			new MenuToggle(Limping, "Limping"), new MenuToggle(FlashLight, "FlashLightIsOn"),
 			new MenuToggle(Glitches, "GlitchesAndShit"), new MenuToggle(MotionBlur, "EFFECT_MB"),
@@ -115,6 +116,7 @@ public partial class MainMenu
 		foreach (var binding in savedSliders)
 			if (binding.Control != null) binding.Control.SetValueWithoutNotify(PlayerPrefs.GetInt(binding.Key, 0));
 		RestoreAchievementColors();
+		CreateMobileBackButton();
 		ApplyOptions();
 		PlayerPrefs.Save();
 		preferencesDirty = false;
@@ -125,6 +127,7 @@ public partial class MainMenu
 		if (savedToggles == null) return;
 		RefreshPurchases();
 		ApplyOptions();
+		UpdateMobileBack();
 		if (CoinAmount != null) CoinAmount.text = PlayerPrefs.GetFloat("Coins", 0f).ToString();
 		if (Input.GetKeyDown(KeyCode.Escape) && SettingsSet && SecondP != null && SecondP.activeSelf && (MS == null || !MS.IsTypingSeed))
 		{
@@ -194,6 +197,115 @@ public partial class MainMenu
 		toggle.onValueChanged.AddListener(_ => OnClickSound());
 		return toggle;
 	}
+
+    // Added for mobile: a "Mobile Graphics" toggle placed next to "Dark option". Saved as "MobileGraphics";
+    // MobileGraphics.cs applies it (lighter rendering for phones that stutter or crash).
+    private Toggle MobileGraphicsToggle;
+    private Toggle CreateMobileGraphicsToggle()
+    {
+        if (Smooth == null) return null;
+        var copy = UnityEngine.Object.Instantiate(Smooth.gameObject, Smooth.transform.parent);
+        copy.name = "Option_MobileGraphics";
+        var source = (RectTransform)Smooth.transform;
+        var rect = (RectTransform)copy.transform;
+        rect.anchoredPosition = new Vector2(source.anchoredPosition.x + 470f, source.anchoredPosition.y);
+        var label = copy.transform.Find("TextOption");
+        if (label != null && label.TryGetComponent(out TMP_Text labelText)) labelText.text = "Mobile Graphics";
+        var hover = copy.GetComponent<HoverTextActivato>();
+        if (hover != null) UnityEngine.Object.Destroy(hover);
+        var toggle = copy.GetComponent<Toggle>();
+        toggle.onValueChanged = new Toggle.ToggleEvent();
+        toggle.onValueChanged.AddListener(_ => OnClickSound());
+        return toggle;
+    }
+
+    // Added for mobile: a BACK button in the top-right corner of the options page (there is no ESC key on iOS).
+    private GameObject mobileBack;
+    private void CreateMobileBackButton()
+    {
+        if (!MobileUtil.IsTouchBuild() || SecondP == null || mobileBack != null) return;
+        Canvas parentCanvas = SecondP.GetComponentInParent<Canvas>(true);
+        if (parentCanvas == null) return;
+        Transform host = parentCanvas.rootCanvas.transform;
+
+        TMP_Text template = null;
+        foreach (var t in Resources.FindObjectsOfTypeAll<TMP_Text>())
+        {
+            if (t != null && t.gameObject.scene.IsValid() && (t.text == "VISUALS" || t.text == "BACK")) { template = t; break; }
+        }
+
+        var go = new GameObject("MobileBackButton", typeof(RectTransform), typeof(Image), typeof(Button));
+        go.transform.SetParent(host, false);
+        var rect = (RectTransform)go.transform;
+        rect.anchorMin = new Vector2(0.925f, 0.925f);
+        rect.anchorMax = new Vector2(0.992f, 0.992f);
+        rect.offsetMin = Vector2.zero;
+        rect.offsetMax = Vector2.zero;
+        var bg = go.GetComponent<Image>();
+        bg.color = new Color(0f, 0f, 0f, 0.55f);
+        go.GetComponent<Button>().targetGraphic = bg;
+        go.GetComponent<Button>().onClick.AddListener(MobileBack);
+
+        AddBackEdge(rect, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -3f), new Vector2(0f, 0f));
+        AddBackEdge(rect, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 0f), new Vector2(0f, 3f));
+        AddBackEdge(rect, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(0f, 0f), new Vector2(3f, 0f));
+        AddBackEdge(rect, new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(-3f, 0f), new Vector2(0f, 0f));
+
+        var labelGo = new GameObject("Label", typeof(RectTransform), typeof(TextMeshProUGUI));
+        labelGo.transform.SetParent(go.transform, false);
+        var labelRect = (RectTransform)labelGo.transform;
+        labelRect.anchorMin = Vector2.zero;
+        labelRect.anchorMax = Vector2.one;
+        labelRect.offsetMin = new Vector2(6f, 4f);
+        labelRect.offsetMax = new Vector2(-6f, -4f);
+        var label = labelGo.GetComponent<TextMeshProUGUI>();
+        if (template != null)
+        {
+            label.font = template.font;
+            label.fontSharedMaterial = template.fontSharedMaterial;
+        }
+        label.text = "< BACK";
+        label.enableAutoSizing = true;
+        label.fontSizeMin = 10f;
+        label.fontSizeMax = 60f;
+        label.alignment = TextAlignmentOptions.Center;
+        label.color = Color.white;
+        label.raycastTarget = false;
+
+        mobileBack = go;
+        go.SetActive(false);
+    }
+
+    private static void AddBackEdge(RectTransform parent, Vector2 aMin, Vector2 aMax, Vector2 oMin, Vector2 oMax)
+    {
+        var edge = new GameObject("Edge", typeof(RectTransform), typeof(Image));
+        edge.transform.SetParent(parent, false);
+        var r = (RectTransform)edge.transform;
+        r.anchorMin = aMin;
+        r.anchorMax = aMax;
+        r.offsetMin = oMin;
+        r.offsetMax = oMax;
+        var image = edge.GetComponent<Image>();
+        image.color = Color.white;
+        image.raycastTarget = false;
+    }
+
+    private void UpdateMobileBack()
+    {
+        if (mobileBack == null) return;
+        bool show = SettingsSet && SecondP != null && SecondP.activeSelf && (MS == null || !MS.IsTypingSeed);
+        SetObject(mobileBack, show);
+    }
+
+    // Same thing the ESC key does on the options page.
+    public void MobileBack()
+    {
+        OnClickSound();
+        SetObject(SecondP, false); SetObject(TipMenu, false); SetObject(FirstP, true);
+        SetObject(CamHallway, true); SetObject(CamBackyard, false); SetObject(CamBasement, false);
+        SetObject(ArachnoTDis, false); SettingsSet = false;
+    }
+
 
 	private void ApplyOptions()
 	{

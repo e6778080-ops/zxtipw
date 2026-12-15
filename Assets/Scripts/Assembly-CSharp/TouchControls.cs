@@ -1,510 +1,662 @@
 using System;
+using System.Collections.Generic;
+using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
-// Builds the touch HUD used by the mobile builds:
-//   * virtual joystick in the bottom-left corner,
-//   * look/drag area on the right side,
-//   * hand button (top-right) to pick up / interact,
-//   * TAP TO DROP by latrik button at the bottom,
-//   * small extra buttons for shooting, traps, hiding spots and crouching.
-// The desktop build never creates it unless "-touchui" is passed on the command line.
+// Mobile touch HUD (rewritten).
+//  * Touches are read directly from Input.touches, one finger per role, so the left thumb
+//    (floating joystick) and the right thumb (camera look) never block each other.
+//  * Nothing here uses the EventSystem and nothing blocks raycasts, so the pause menu and
+//    its sliders / toggles stay fully usable.
+//  * Icons are drawn procedurally: pause, crouch, trap (wrench), hand, shoot, hide + "DROP".
+//  * Everything sits inside Screen.safeArea (notch / home indicator).
+// Runs before the gameplay scripts so the look delta is consumed in the same frame.
+[DefaultExecutionOrder(-1000)]
 public class TouchControls : MonoBehaviour
 {
-	private static TouchControls instance;
-	private GameObject root;
-	private GameObject gameplay;
-	private Sprite circle;
-	private Sprite rounded;
-	private Sprite hand;
-	private Font font;
-	private bool built;
+    private class Pad
+    {
+        public RectTransform rect;
+        public Action down;
+        public Action up;
+        public float pad;
+        public int finger = int.MinValue;
+    }
 
-	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-	private static void Boot()
-	{
-		if (!Application.isMobilePlatform && !HasTouchFlag()) return;
-		if (instance != null) return;
-		var go = new GameObject("MobileTouchControls");
-		UnityEngine.Object.DontDestroyOnLoad(go);
-		instance = go.AddComponent<TouchControls>();
-		SceneManager.sceneLoaded += instance.OnSceneLoaded;
-		instance.Refresh();
-	}
+    private const float RingUnits = 330f;
+    private const float KnobUnits = 135f;
 
-	private static bool HasTouchFlag()
-	{
-		try
-		{
-			foreach (string arg in Environment.GetCommandLineArgs())
-			{
-				if (string.Equals(arg, "-touchui", StringComparison.OrdinalIgnoreCase)) return true;
-			}
-		}
-		catch { }
-		return PlayerPrefs.GetInt("TouchUI", 0) == 1;
-	}
+    private static TouchControls instance;
+    private GameObject root;
+    private Canvas canvas;
+    private RectTransform gameplay;
+    private RectTransform safe;
+    private RectTransform joyRing;
+    private RectTransform joyKnob;
+    private readonly List<Pad> pads = new List<Pad>();
+    private readonly Vector3[] corners = new Vector3[4];
+    private int joyFinger = int.MinValue;
+    private int lookFinger = int.MinValue;
+    private Vector2 joyOrigin;
+    private Vector2 joyPos;
+    private Vector2 moveTarget;
+    private Rect lastSafe;
+    private bool built;
+    private bool wasPaused;
 
-	private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
-	{
-		Refresh();
-	}
+    private Sprite circle, ringSprite, hand, silhouette, wrench, frame, crosshair, eye, pauseIcon;
 
-	private void Refresh()
-	{
-		if (SceneManager.GetActiveScene().name != "Scene")
-		{
-			TouchInput.ResetAll();
-			if (root != null) root.SetActive(false);
-			return;
-		}
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    private static void Boot()
+    {
+        if (!MobileUtil.IsTouchBuild()) return;
+        if (instance != null) return;
+        var go = new GameObject("MobileTouchControls");
+        DontDestroyOnLoad(go);
+        instance = go.AddComponent<TouchControls>();
+        SceneManager.sceneLoaded += instance.OnSceneLoaded;
+        instance.Refresh();
+    }
 
-		if (!built) Build();
-		if (root != null) root.SetActive(true);
-		TouchInput.Enabled = true;
-	}
+    private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+    {
+        Refresh();
+    }
 
-	private void Update()
-	{
-		if (root == null || !root.activeSelf) return;
+    private void Refresh()
+    {
+        if (SceneManager.GetActiveScene().name != "Scene")
+        {
+            ReleaseAll();
+            TouchInput.ResetAll();
+            if (root != null) root.SetActive(false);
+            return;
+        }
 
-		bool paused = Paused.IsPaused;
-		if (gameplay != null && gameplay.activeSelf == paused) gameplay.SetActive(!paused);
-		TouchInput.Enabled = !paused;
-		if (paused)
-		{
-			TouchInput.Move = Vector2.zero;
-			TouchInput.PrimaryHeld = false;
-			TouchInput.SecondaryHeld = false;
-		}
-	}
+        if (!built) Build();
+        if (root != null) root.SetActive(true);
+        TouchInput.Enabled = true;
+    }
 
-	private void LateUpdate()
-	{
-		TouchInput.ResetFrame();
-	}
+    private void Update()
+    {
+        if (root == null || !root.activeSelf) return;
 
-	private void OnDestroy()
-	{
-		if (instance == this)
-		{
-			SceneManager.sceneLoaded -= OnSceneLoaded;
-			TouchInput.ResetAll();
-			instance = null;
-		}
-	}
+        bool paused = Paused.IsPaused;
+        if (paused != wasPaused)
+        {
+            ReleaseAll();
+            wasPaused = paused;
+        }
 
-	private void Build()
-	{
-		built = true;
-		circle = MakeCircle(128);
-		rounded = MakeRoundedRect(256, 128, 40);
-		hand = MakeHandIcon(128);
-		font = LoadFont();
+        if (gameplay != null && gameplay.gameObject.activeSelf == paused) gameplay.gameObject.SetActive(!paused);
+        TouchInput.Enabled = !paused;
+        if (paused)
+        {
+            TouchInput.Move = Vector2.zero;
+            TouchInput.PrimaryHeld = false;
+            TouchInput.SecondaryHeld = false;
+            return;
+        }
 
-		if (UnityEngine.Object.FindFirstObjectByType<EventSystem>() == null)
-		{
-			new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
-		}
+        if (Screen.safeArea != lastSafe) ApplySafeArea();
 
-		var canvasGo = new GameObject("TouchUI", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
-		canvasGo.transform.SetParent(transform, false);
-		var canvas = canvasGo.GetComponent<Canvas>();
-		canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-		canvas.sortingOrder = 32000;
-		var scaler = canvasGo.GetComponent<CanvasScaler>();
-		scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-		scaler.referenceResolution = new Vector2(1920f, 1080f);
-		scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
-		scaler.matchWidthOrHeight = 0.5f;
-		root = canvasGo;
+        ProcessTouches();
+        UpdateJoystick();
+    }
 
-		// Look area first, so the buttons added afterwards receive the touches on top of it.
-		var look = NewRect("LookArea", root.transform);
-		look.anchorMin = new Vector2(0.34f, 0f);
-		look.anchorMax = Vector2.one;
-		look.offsetMin = Vector2.zero;
-		look.offsetMax = Vector2.zero;
-		var lookImage = look.gameObject.AddComponent<Image>();
-		lookImage.color = new Color(0f, 0f, 0f, 0f);
-		lookImage.raycastTarget = true;
-		look.gameObject.AddComponent<LookPad>();
+    private void LateUpdate()
+    {
+        TouchInput.ResetFrame();
+    }
 
-		gameplay = NewRect("GameplayControls", root.transform).gameObject;
-		Stretch((RectTransform)gameplay.transform);
+    private void OnApplicationPause(bool pause)
+    {
+        if (pause) ReleaseAll();
+    }
 
-		BuildJoystick((RectTransform)gameplay.transform);
-		BuildHand((RectTransform)gameplay.transform);
-		BuildDrop((RectTransform)gameplay.transform);
-		BuildSmallButtons((RectTransform)gameplay.transform);
-		BuildPause((RectTransform)gameplay.transform);
+    private void OnDestroy()
+    {
+        if (instance == this)
+        {
+            SceneManager.sceneLoaded -= OnSceneLoaded;
+            TouchInput.ResetAll();
+            instance = null;
+        }
+    }
 
-		Refresh();
-	}
+    // ------------------------------------------------------------------ input
 
-	private void BuildJoystick(RectTransform parent)
-	{
-		var area = NewRect("Joystick", parent);
-		area.anchorMin = Vector2.zero;
-		area.anchorMax = Vector2.zero;
-		area.pivot = new Vector2(0.5f, 0.5f);
-		area.anchoredPosition = new Vector2(175f, 165f);
-		area.sizeDelta = new Vector2(300f, 300f);
+    private void ProcessTouches()
+    {
+        for (int i = 0; i < Input.touchCount; i++)
+        {
+            Touch t = Input.GetTouch(i);
+            switch (t.phase)
+            {
+                case TouchPhase.Began:
+                    OnBegan(t);
+                    break;
+                case TouchPhase.Moved:
+                case TouchPhase.Stationary:
+                    OnHeld(t);
+                    break;
+                case TouchPhase.Ended:
+                case TouchPhase.Canceled:
+                    OnEnded(t);
+                    break;
+            }
+        }
 
-		var bg = area.gameObject.AddComponent<Image>();
-		bg.sprite = circle;
-		bg.color = new Color(0.02f, 0.02f, 0.02f, 0.42f);
-		bg.raycastTarget = true;
+        // Safety net: a finger we track but that no longer exists (app switch, system gesture...).
+        if (joyFinger != int.MinValue && !FingerAlive(joyFinger)) EndJoystick();
+        if (lookFinger != int.MinValue && !FingerAlive(lookFinger)) lookFinger = int.MinValue;
+        for (int i = 0; i < pads.Count; i++)
+        {
+            Pad pad = pads[i];
+            if (pad.finger != int.MinValue && !FingerAlive(pad.finger)) ReleasePad(pad);
+        }
+    }
 
-		var ring = NewRect("Ring", area);
-		ring.anchorMin = Vector2.zero;
-		ring.anchorMax = Vector2.one;
-		ring.offsetMin = new Vector2(16f, 16f);
-		ring.offsetMax = new Vector2(-16f, -16f);
-		var ringImage = ring.gameObject.AddComponent<Image>();
-		ringImage.sprite = circle;
-		ringImage.color = new Color(1f, 1f, 1f, 0.16f);
-		ringImage.raycastTarget = false;
+    private void OnBegan(Touch t)
+    {
+        Vector2 p = t.position;
 
-		var knob = NewRect("Knob", area);
-		knob.anchorMin = new Vector2(0.5f, 0.5f);
-		knob.anchorMax = new Vector2(0.5f, 0.5f);
-		knob.pivot = new Vector2(0.5f, 0.5f);
-		knob.sizeDelta = new Vector2(130f, 130f);
-		var knobImage = knob.gameObject.AddComponent<Image>();
-		knobImage.sprite = circle;
-		knobImage.color = new Color(1f, 1f, 1f, 0.72f);
-		knobImage.raycastTarget = false;
+        for (int i = 0; i < pads.Count; i++)
+        {
+            Pad pad = pads[i];
+            if (pad.finger == int.MinValue && Hit(pad, p))
+            {
+                pad.finger = t.fingerId;
+                if (pad.down != null) pad.down();
+                return;
+            }
+        }
 
-		var joystick = area.gameObject.AddComponent<VirtualJoystick>();
-		joystick.knob = knob;
-		joystick.radius = 95f;
-	}
+        if (joyFinger == int.MinValue && p.x < Screen.width * 0.45f)
+        {
+            joyFinger = t.fingerId;
+            joyOrigin = ClampOrigin(p);
+            joyPos = p;
+            moveTarget = Vector2.zero;
+            return;
+        }
 
-	private void BuildHand(RectTransform parent)
-	{
-		var button = NewCircleButton("HandButton", parent, new Vector2(1f, 1f), new Vector2(-130f, -130f), 170f,
-			new Color(1f, 0.62f, 0.15f, 0.92f));
-		var icon = NewRect("Icon", button.transform);
-		icon.anchorMin = Vector2.zero;
-		icon.anchorMax = Vector2.one;
-		icon.offsetMin = new Vector2(38f, 38f);
-		icon.offsetMax = new Vector2(-38f, -38f);
-		var image = icon.gameObject.AddComponent<Image>();
-		image.sprite = hand;
-		image.color = new Color(1f, 1f, 1f, 0.96f);
-		image.raycastTarget = false;
+        if (lookFinger == int.MinValue) lookFinger = t.fingerId;
+    }
 
-		var hold = button.gameObject.AddComponent<HoldButton>();
-		hold.onDown = () =>
-		{
-			TouchInput.PressPrimary();
-			TouchInput.PrimaryHeld = true;
-		};
-		hold.onUp = () => { TouchInput.PrimaryHeld = false; };
-	}
+    private void OnHeld(Touch t)
+    {
+        if (t.fingerId == joyFinger)
+        {
+            joyPos = t.position;
+            float radius = JoystickRadius();
+            Vector2 d = joyPos - joyOrigin;
+            float mag = d.magnitude;
+            if (mag > radius)
+            {
+                // The stick base follows the thumb when it is dragged past the edge.
+                joyOrigin += d.normalized * (mag - radius);
+                d = joyPos - joyOrigin;
+                mag = d.magnitude;
+            }
+            Vector2 v = d / radius;
+            float m = v.magnitude;
+            if (m < 0.12f) v = Vector2.zero;
+            else v = v.normalized * Mathf.Clamp01((m - 0.12f) / 0.88f);
+            moveTarget = v;
+        }
+        else if (t.fingerId == lookFinger)
+        {
+            TouchInput.AddLook(t.deltaPosition * LookScale());
+        }
+    }
 
-	private void BuildDrop(RectTransform parent)
-	{
-		var button = NewRect("DropButton", parent);
-		button.anchorMin = new Vector2(0.5f, 0f);
-		button.anchorMax = new Vector2(0.5f, 0f);
-		button.pivot = new Vector2(0.5f, 0f);
-		button.anchoredPosition = new Vector2(285f, 70f);
-		button.sizeDelta = new Vector2(360f, 130f);
-		var bg = button.gameObject.AddComponent<Image>();
-		bg.sprite = rounded;
-		bg.type = Image.Type.Sliced;
-		bg.color = new Color(0.02f, 0.02f, 0.02f, 0.62f);
-		bg.raycastTarget = true;
+    private void OnEnded(Touch t)
+    {
+        if (t.fingerId == joyFinger) EndJoystick();
+        if (t.fingerId == lookFinger) lookFinger = int.MinValue;
+        for (int i = 0; i < pads.Count; i++)
+        {
+            if (pads[i].finger == t.fingerId) ReleasePad(pads[i]);
+        }
+    }
 
-		var label = NewText("Label", button, "TAP TO DROP\nby latrik", 34f, new Color(1f, 0.66f, 0.2f, 1f));
-		label.fontStyle = FontStyle.Bold;
-		label.alignment = TextAnchor.MiddleCenter;
-		Stretch(label.rectTransform);
+    private void EndJoystick()
+    {
+        joyFinger = int.MinValue;
+        moveTarget = Vector2.zero;
+        TouchInput.SetMove(Vector2.zero);
+    }
 
-		var tap = button.gameObject.AddComponent<TapButton>();
-		tap.onTap = () => { TouchInput.PressDrop(); };
-	}
+    private void ReleasePad(Pad pad)
+    {
+        pad.finger = int.MinValue;
+        if (pad.up != null) pad.up();
+    }
 
-	private void BuildSmallButtons(RectTransform parent)
-	{
-		AddSmall("ShootButton", parent, -70f, -290f, "TIR", () => { TouchInput.PressShoot(); });
-		AddSmall("TrapButton", parent, -70f, -390f, "F",
-			() => { TouchInput.PressSecondary(); TouchInput.SecondaryHeld = true; },
-			() => { TouchInput.SecondaryHeld = false; });
-		AddSmall("HideButton", parent, -70f, -490f, "R", () => { TouchInput.PressHide(); });
-		AddSmall("CrouchButton", parent, -70f, -590f, "C", () => { TouchInput.PressCrouch(); });
-	}
+    private void ReleaseAll()
+    {
+        joyFinger = int.MinValue;
+        lookFinger = int.MinValue;
+        moveTarget = Vector2.zero;
+        TouchInput.SetMove(Vector2.zero);
+        for (int i = 0; i < pads.Count; i++)
+        {
+            if (pads[i].finger != int.MinValue) ReleasePad(pads[i]);
+        }
+    }
 
-	private void AddSmall(string name, RectTransform parent, float x, float y, string caption, Action onTap, Action onRelease = null)
-	{
-		var button = NewCircleButton(name, parent, new Vector2(1f, 1f), new Vector2(x, y), 90f,
-			new Color(0.02f, 0.02f, 0.02f, 0.5f));
-		var label = NewText("Label", button, caption, 30f, new Color(1f, 1f, 1f, 0.85f));
-		label.fontStyle = FontStyle.Bold;
-		label.alignment = TextAnchor.MiddleCenter;
-		Stretch(label.rectTransform);
-		if (onRelease != null)
-		{
-			var hold = button.gameObject.AddComponent<HoldButton>();
-			hold.onDown = onTap;
-			hold.onUp = onRelease;
-		}
-		else
-		{
-			var tap = button.gameObject.AddComponent<TapButton>();
-			tap.onTap = onTap;
-		}
-	}
+    private static bool FingerAlive(int id)
+    {
+        for (int i = 0; i < Input.touchCount; i++)
+        {
+            Touch t = Input.GetTouch(i);
+            if (t.fingerId == id) return t.phase != TouchPhase.Ended && t.phase != TouchPhase.Canceled;
+        }
+        return false;
+    }
 
-	private void BuildPause(RectTransform parent)
-	{
-		var button = NewCircleButton("PauseButton", parent, new Vector2(0f, 1f), new Vector2(100f, -80f), 92f,
-			new Color(0.02f, 0.02f, 0.02f, 0.5f));
-		var label = NewText("Label", button, "II", 34f, new Color(1f, 1f, 1f, 0.85f));
-		label.fontStyle = FontStyle.Bold;
-		label.alignment = TextAnchor.MiddleCenter;
-		Stretch(label.rectTransform);
-		var tap = button.gameObject.AddComponent<TapButton>();
-		tap.onTap = () => { TouchInput.PressPause(); };
-	}
+    private bool Hit(Pad pad, Vector2 p)
+    {
+        pad.rect.GetWorldCorners(corners);
+        float pad2 = pad.pad;
+        return p.x >= corners[0].x - pad2 && p.x <= corners[2].x + pad2 &&
+               p.y >= corners[0].y - pad2 && p.y <= corners[2].y + pad2;
+    }
 
-	private RectTransform NewCircleButton(string name, RectTransform parent, Vector2 anchor, Vector2 position, float size, Color color)
-	{
-		var rect = NewRect(name, parent);
-		rect.anchorMin = anchor;
-		rect.anchorMax = anchor;
-		rect.pivot = new Vector2(0.5f, 0.5f);
-		rect.anchoredPosition = position;
-		rect.sizeDelta = new Vector2(size, size);
-		var image = rect.gameObject.AddComponent<Image>();
-		image.sprite = circle;
-		image.color = color;
-		image.raycastTarget = true;
-		return rect;
-	}
+    private static float LookScale()
+    {
+        float dpi = Screen.dpi;
+        float dpiScale = dpi > 1f ? 160f / dpi : 1f;
+        return 0.16f * Mathf.Clamp(dpiScale, 0.25f, 1.5f);
+    }
 
-	private Text NewText(string name, RectTransform parent, string value, float size, Color color)
-	{
-		var rect = NewRect(name, parent);
-		rect.anchorMin = Vector2.zero;
-		rect.anchorMax = Vector2.one;
-		rect.offsetMin = Vector2.zero;
-		rect.offsetMax = Vector2.zero;
-		var text = rect.gameObject.AddComponent<Text>();
-		text.font = font;
-		text.text = value;
-		text.fontSize = Mathf.RoundToInt(size);
-		text.color = color;
-		text.alignment = TextAnchor.MiddleCenter;
-		text.horizontalOverflow = HorizontalWrapMode.Overflow;
-		text.verticalOverflow = VerticalWrapMode.Overflow;
-		text.raycastTarget = false;
-		return text;
-	}
+    private float JoystickRadius()
+    {
+        float scale = canvas != null ? canvas.scaleFactor : 1f;
+        return RingUnits * 0.5f * scale * 0.8f;
+    }
 
-	private static void Stretch(RectTransform rect)
-	{
-		rect.anchorMin = Vector2.zero;
-		rect.anchorMax = Vector2.one;
-		rect.offsetMin = Vector2.zero;
-		rect.offsetMax = Vector2.zero;
-	}
+    private Vector2 ClampOrigin(Vector2 p)
+    {
+        float scale = canvas != null ? canvas.scaleFactor : 1f;
+        float r = RingUnits * 0.5f * scale * 0.5f;
+        return new Vector2(Mathf.Clamp(p.x, r, Screen.width - r), Mathf.Clamp(p.y, r, Screen.height - r));
+    }
 
-	private static RectTransform NewRect(string name, Transform parent)
-	{
-		var go = new GameObject(name, typeof(RectTransform));
-		go.transform.SetParent(parent, false);
-		return (RectTransform)go.transform;
-	}
+    private Vector2 IdleJoystickScreen()
+    {
+        Rect sa = lastSafe;
+        return new Vector2(sa.xMin + sa.width * 0.13f + 40f, sa.yMin + sa.height * 0.28f);
+    }
 
-	private static Font LoadFont()
-	{
-		try
-		{
-			var f = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-			if (f != null) return f;
-		}
-		catch { }
-		try { return Font.CreateDynamicFontFromOSFont(new[] { "Arial", "Helvetica", "Helvetica Neue" }, 32); }
-		catch { return null; }
-	}
+    private Vector2 ScreenToHud(Vector2 screen)
+    {
+        Vector2 local;
+        RectTransformUtility.ScreenPointToLocalPointInRectangle(gameplay, screen, null, out local);
+        return local;
+    }
 
-	private static Sprite MakeCircle(int size)
-	{
-		var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
-		tex.wrapMode = TextureWrapMode.Clamp;
-		tex.filterMode = FilterMode.Bilinear;
-		var pixels = new Color32[size * size];
-		float radius = size * 0.5f - 1f;
-		float center = size * 0.5f;
-		for (int y = 0; y < size; y++)
-		{
-			for (int x = 0; x < size; x++)
-			{
-				float dx = x + 0.5f - center;
-				float dy = y + 0.5f - center;
-				float alpha = Mathf.Clamp01(radius - Mathf.Sqrt(dx * dx + dy * dy) + 0.5f);
-				pixels[y * size + x] = new Color32(255, 255, 255, (byte)(alpha * 255f));
-			}
-		}
-		tex.SetPixels32(pixels);
-		tex.Apply();
-		return Sprite.Create(tex, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), 100f);
-	}
+    private void UpdateJoystick()
+    {
+        Vector2 m = moveTarget.sqrMagnitude < 0.0001f
+            ? Vector2.zero
+            : Vector2.Lerp(TouchInput.Move, moveTarget, 1f - Mathf.Exp(-30f * Time.unscaledDeltaTime));
+        TouchInput.SetMove(m);
 
-	private static Sprite MakeRoundedRect(int width, int height, int radius)
-	{
-		var tex = new Texture2D(width, height, TextureFormat.RGBA32, false);
-		tex.wrapMode = TextureWrapMode.Clamp;
-		tex.filterMode = FilterMode.Bilinear;
-		var pixels = new Color32[width * height];
-		float halfW = width * 0.5f;
-		float halfH = height * 0.5f;
-		float r = radius;
-		for (int y = 0; y < height; y++)
-		{
-			for (int x = 0; x < width; x++)
-			{
-				float px = Mathf.Abs(x + 0.5f - halfW) - (halfW - r);
-				float py = Mathf.Abs(y + 0.5f - halfH) - (halfH - r);
-				float outside = Mathf.Sqrt(Mathf.Max(px, 0f) * Mathf.Max(px, 0f) + Mathf.Max(py, 0f) * Mathf.Max(py, 0f));
-				float inside = Mathf.Min(Mathf.Max(px, py), 0f);
-				float dist = outside + inside - r;
-				float alpha = Mathf.Clamp01(0.5f - dist);
-				pixels[y * width + x] = new Color32(255, 255, 255, (byte)(alpha * 255f));
-			}
-		}
-		tex.SetPixels32(pixels);
-		tex.Apply();
-		return Sprite.Create(tex, new Rect(0f, 0f, width, height), new Vector2(0.5f, 0.5f), 100f, 0,
-			SpriteMeshType.FullRect, new Vector4(radius, radius, radius, radius));
-	}
+        if (joyRing == null || joyKnob == null) return;
+        bool active = joyFinger != int.MinValue;
+        joyRing.anchoredPosition = ScreenToHud(active ? joyOrigin : IdleJoystickScreen());
+        float unitsPerPixel = canvas != null && canvas.scaleFactor > 0f ? 1f / canvas.scaleFactor : 1f;
+        Vector2 offsetPx = active ? Vector2.ClampMagnitude(joyPos - joyOrigin, JoystickRadius()) : Vector2.zero;
+        joyKnob.anchoredPosition = offsetPx * unitsPerPixel;
+    }
 
-	// Simple procedural "hand" glyph so the button does not depend on an emoji font being present.
-	private static Sprite MakeHandIcon(int size)
-	{
-		var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
-		tex.wrapMode = TextureWrapMode.Clamp;
-		tex.filterMode = FilterMode.Bilinear;
-		var pixels = new Color32[size * size];
-		float s = size / 128f;
-		for (int y = 0; y < size; y++)
-		{
-			for (int x = 0; x < size; x++)
-			{
-				Vector2 p = new Vector2(x / s, y / s);
-				float d = RoundedBox(p, new Vector2(64f, 52f), new Vector2(30f, 27f), 12f);
-				d = Mathf.Min(d, Capsule(p, new Vector2(43f, 76f), new Vector2(43f, 107f), 7f));
-				d = Mathf.Min(d, Capsule(p, new Vector2(57f, 78f), new Vector2(57f, 114f), 7f));
-				d = Mathf.Min(d, Capsule(p, new Vector2(71f, 78f), new Vector2(71f, 111f), 7f));
-				d = Mathf.Min(d, Capsule(p, new Vector2(85f, 73f), new Vector2(85f, 102f), 6.5f));
-				d = Mathf.Min(d, Capsule(p, new Vector2(38f, 57f), new Vector2(21f, 82f), 9f));
-				float alpha = Mathf.Clamp01(0.6f - d);
-				pixels[y * size + x] = new Color32(255, 255, 255, (byte)(alpha * 255f));
-			}
-		}
-		tex.SetPixels32(pixels);
-		tex.Apply();
-		return Sprite.Create(tex, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), 100f);
-	}
+    // ------------------------------------------------------------------- build
 
-	private static float RoundedBox(Vector2 p, Vector2 center, Vector2 half, float radius)
-	{
-		Vector2 d = new Vector2(Mathf.Abs(p.x - center.x), Mathf.Abs(p.y - center.y)) - half + new Vector2(radius, radius);
-		return Mathf.Sqrt(Mathf.Max(d.x, 0f) * Mathf.Max(d.x, 0f) + Mathf.Max(d.y, 0f) * Mathf.Max(d.y, 0f))
-			+ Mathf.Min(Mathf.Max(d.x, d.y), 0f) - radius;
-	}
+    private void Build()
+    {
+        built = true;
+        circle = MakeSprite(192, p => Circle(p, new Vector2(64f, 64f), 62f));
+        ringSprite = MakeSprite(192, p => Mathf.Abs(Circle(p, new Vector2(64f, 64f), 58f)) - 1.6f);
+        hand = MakeSprite(192, HandShape);
+        silhouette = MakeSprite(192, SilhouetteShape);
+        wrench = MakeSprite(192, WrenchShape);
+        frame = MakeSprite(192, p => Mathf.Abs(RoundedBox(p, new Vector2(64f, 64f), new Vector2(60f, 60f), 18f) + 2.5f) - 2f);
+        crosshair = MakeSprite(192, CrosshairShape);
+        eye = MakeSprite(192, EyeShape);
+        pauseIcon = MakeSprite(192, p => Mathf.Min(
+            Capsule(p, new Vector2(50f, 40f), new Vector2(50f, 88f), 8f),
+            Capsule(p, new Vector2(78f, 40f), new Vector2(78f, 88f), 8f)));
 
-	private static float Capsule(Vector2 p, Vector2 a, Vector2 b, float radius)
-	{
-		Vector2 pa = p - a;
-		Vector2 ba = b - a;
-		float h = Mathf.Clamp01(Vector2.Dot(pa, ba) / Vector2.Dot(ba, ba));
-		return (pa - ba * h).magnitude - radius;
-	}
-}
+        if (UnityEngine.Object.FindFirstObjectByType<EventSystem>() == null)
+        {
+            new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
+        }
 
-public class VirtualJoystick : MonoBehaviour, IPointerDownHandler, IDragHandler, IPointerUpHandler
-{
-	public RectTransform knob;
-	public float radius = 95f;
-	private bool captured;
+        var canvasGo = new GameObject("TouchUI", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
+        canvasGo.transform.SetParent(transform, false);
+        canvas = canvasGo.GetComponent<Canvas>();
+        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        canvas.sortingOrder = 32000;
+        var scaler = canvasGo.GetComponent<CanvasScaler>();
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(1920f, 1080f);
+        scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+        scaler.matchWidthOrHeight = 0.5f;
+        root = canvasGo;
 
-	public void OnPointerDown(PointerEventData eventData)
-	{
-		captured = true;
-		UpdateStick(eventData);
-	}
+        gameplay = NewRect("GameplayControls", root.transform);
+        Stretch(gameplay);
+        safe = NewRect("SafeArea", gameplay);
+        Stretch(safe);
+        ApplySafeArea();
 
-	public void OnDrag(PointerEventData eventData)
-	{
-		if (captured) UpdateStick(eventData);
-	}
+        BuildJoystick();
+        BuildButtons();
 
-	public void OnPointerUp(PointerEventData eventData)
-	{
-		captured = false;
-		if (knob != null) knob.anchoredPosition = Vector2.zero;
-		TouchInput.SetMove(Vector2.zero);
-	}
+        Refresh();
+    }
 
-	private void UpdateStick(PointerEventData eventData)
-	{
-		Vector2 local;
-		if (!RectTransformUtility.ScreenPointToLocalPointInRectangle((RectTransform)transform, eventData.position, null, out local))
-			return;
-		local = Vector2.ClampMagnitude(local, radius);
-		if (knob != null) knob.anchoredPosition = local;
-		TouchInput.SetMove(local / radius);
-	}
-}
+    private void ApplySafeArea()
+    {
+        Rect sa = Screen.safeArea;
+        lastSafe = sa;
+        if (Screen.width <= 0 || Screen.height <= 0 || safe == null) return;
+        safe.anchorMin = new Vector2(sa.xMin / Screen.width, sa.yMin / Screen.height);
+        safe.anchorMax = new Vector2(sa.xMax / Screen.width, sa.yMax / Screen.height);
+        safe.offsetMin = Vector2.zero;
+        safe.offsetMax = Vector2.zero;
+    }
 
-public class LookPad : MonoBehaviour, IPointerDownHandler, IDragHandler, IPointerUpHandler
-{
-	private int pointerId = int.MinValue;
+    private void BuildJoystick()
+    {
+        joyRing = NewRect("JoystickRing", gameplay);
+        joyRing.anchorMin = new Vector2(0.5f, 0.5f);
+        joyRing.anchorMax = new Vector2(0.5f, 0.5f);
+        joyRing.pivot = new Vector2(0.5f, 0.5f);
+        joyRing.sizeDelta = new Vector2(RingUnits, RingUnits);
+        var fill = joyRing.gameObject.AddComponent<Image>();
+        fill.sprite = circle;
+        fill.color = new Color(1f, 1f, 1f, 0.10f);
+        fill.raycastTarget = false;
 
-	public void OnPointerDown(PointerEventData eventData)
-	{
-		if (pointerId != int.MinValue) return;
-		pointerId = eventData.pointerId;
-	}
+        var line = NewRect("Line", joyRing);
+        Stretch(line);
+        var lineImage = line.gameObject.AddComponent<Image>();
+        lineImage.sprite = ringSprite;
+        lineImage.color = new Color(1f, 1f, 1f, 0.55f);
+        lineImage.raycastTarget = false;
 
-	public void OnDrag(PointerEventData eventData)
-	{
-		if (eventData.pointerId != pointerId) return;
-		float dpiScale = Screen.dpi > 1f ? 160f / Screen.dpi : 1f;
-		TouchInput.AddLook(eventData.delta * (0.1f * dpiScale));
-	}
+        joyKnob = NewRect("Knob", joyRing);
+        joyKnob.anchorMin = new Vector2(0.5f, 0.5f);
+        joyKnob.anchorMax = new Vector2(0.5f, 0.5f);
+        joyKnob.pivot = new Vector2(0.5f, 0.5f);
+        joyKnob.sizeDelta = new Vector2(KnobUnits, KnobUnits);
+        var knobImage = joyKnob.gameObject.AddComponent<Image>();
+        knobImage.sprite = circle;
+        knobImage.color = new Color(1f, 1f, 1f, 0.92f);
+        knobImage.raycastTarget = false;
+        AddShadow(joyKnob.gameObject);
+    }
 
-	public void OnPointerUp(PointerEventData eventData)
-	{
-		if (eventData.pointerId == pointerId) pointerId = int.MinValue;
-	}
-}
+    private void BuildButtons()
+    {
+        Color white = new Color(1f, 1f, 1f, 0.92f);
+        Vector2 topLeft = new Vector2(0f, 1f);
+        Vector2 topRight = new Vector2(1f, 1f);
 
-public class TapButton : MonoBehaviour, IPointerDownHandler
-{
-	public Action onTap;
-	public void OnPointerDown(PointerEventData eventData)
-	{
-		if (onTap != null) onTap();
-	}
-}
+        // top-left: pause, crouch, trap removal (wrench)
+        RectTransform pause = Icon("PauseButton", pauseIcon, topLeft, new Vector2(75f, -75f), 84f, white);
+        AddPad(pause, 36f, () => TouchInput.PressPause(), null);
 
-public class HoldButton : MonoBehaviour, IPointerDownHandler, IPointerUpHandler
-{
-	public Action onDown;
-	public Action onUp;
-	public void OnPointerDown(PointerEventData eventData)
-	{
-		if (onDown != null) onDown();
-	}
-	public void OnPointerUp(PointerEventData eventData)
-	{
-		if (onUp != null) onUp();
-	}
+        RectTransform crouch = Icon("CrouchButton", silhouette, topLeft, new Vector2(75f, -205f), 120f, white);
+        AddPad(crouch, 30f, () => TouchInput.PressCrouch(), null);
+
+        RectTransform trap = Icon("TrapButton", frame, topLeft, new Vector2(240f, -82f), 108f, white);
+        var wrenchRect = NewRect("Wrench", trap);
+        wrenchRect.anchorMin = new Vector2(0.5f, 0.5f);
+        wrenchRect.anchorMax = new Vector2(0.5f, 0.5f);
+        wrenchRect.pivot = new Vector2(0.5f, 0.5f);
+        wrenchRect.sizeDelta = new Vector2(70f, 70f);
+        var wrenchImage = wrenchRect.gameObject.AddComponent<Image>();
+        wrenchImage.sprite = wrench;
+        wrenchImage.color = white;
+        wrenchImage.raycastTarget = false;
+        AddPad(trap, 24f,
+            () => { TouchInput.PressSecondary(); TouchInput.SecondaryHeld = true; },
+            () => { TouchInput.SecondaryHeld = false; });
+
+        // top-right: hand (interact) + shoot + hide
+        RectTransform handButton = Icon("HandButton", hand, topRight, new Vector2(-175f, -190f), 230f, white);
+        AddPad(handButton, 40f,
+            () => { TouchInput.PressPrimary(); TouchInput.PrimaryHeld = true; },
+            () => { TouchInput.PrimaryHeld = false; });
+
+        RectTransform shoot = Icon("ShootButton", crosshair, topRight, new Vector2(-95f, -420f), 104f, white);
+        AddPad(shoot, 30f, () => TouchInput.PressShoot(), null);
+
+        RectTransform hide = Icon("HideButton", eye, topRight, new Vector2(-95f, -560f), 104f, white);
+        AddPad(hide, 30f, () => TouchInput.PressHide(), null);
+
+        // bottom centre: DROP
+        RectTransform drop = MakeDropLabel();
+        AddPad(drop, 20f, () => TouchInput.PressDrop(), null);
+    }
+
+    private RectTransform Icon(string name, Sprite sprite, Vector2 anchor, Vector2 position, float size, Color color)
+    {
+        var rect = NewRect(name, safe);
+        rect.anchorMin = anchor;
+        rect.anchorMax = anchor;
+        rect.pivot = new Vector2(0.5f, 0.5f);
+        rect.anchoredPosition = position;
+        rect.sizeDelta = new Vector2(size, size);
+        var image = rect.gameObject.AddComponent<Image>();
+        image.sprite = sprite;
+        image.color = color;
+        image.raycastTarget = false;
+        AddShadow(rect.gameObject);
+        return rect;
+    }
+
+    private static void AddShadow(GameObject go)
+    {
+        var shadow = go.AddComponent<Shadow>();
+        shadow.effectColor = new Color(0f, 0f, 0f, 0.55f);
+        shadow.effectDistance = new Vector2(3f, -3f);
+    }
+
+    private void AddPad(RectTransform rect, float padding, Action down, Action up)
+    {
+        var pad = new Pad { rect = rect, pad = padding };
+        pad.down = () =>
+        {
+            rect.localScale = Vector3.one * 0.9f;
+            if (down != null) down();
+        };
+        pad.up = () =>
+        {
+            rect.localScale = Vector3.one;
+            if (up != null) up();
+        };
+        pads.Add(pad);
+    }
+
+    private RectTransform MakeDropLabel()
+    {
+        var rect = NewRect("DropButton", safe);
+        rect.anchorMin = new Vector2(0.5f, 0f);
+        rect.anchorMax = new Vector2(0.5f, 0f);
+        rect.pivot = new Vector2(0.5f, 0f);
+        rect.anchoredPosition = new Vector2(0f, 40f);
+        rect.sizeDelta = new Vector2(480f, 140f);
+
+        TMP_FontAsset menuFont = FindMenuFont();
+        if (menuFont != null)
+        {
+            var label = rect.gameObject.AddComponent<TextMeshProUGUI>();
+            label.font = menuFont;
+            label.text = "DROP";
+            label.fontSize = 84f;
+            label.alignment = TextAlignmentOptions.Center;
+            label.color = new Color(1f, 1f, 1f, 0.95f);
+            label.raycastTarget = false;
+        }
+        else
+        {
+            var label = rect.gameObject.AddComponent<Text>();
+            label.font = LoadFont();
+            label.text = "DROP";
+            label.fontSize = 84;
+            label.fontStyle = FontStyle.Italic;
+            label.alignment = TextAnchor.MiddleCenter;
+            label.color = new Color(1f, 1f, 1f, 0.95f);
+            label.horizontalOverflow = HorizontalWrapMode.Overflow;
+            label.verticalOverflow = VerticalWrapMode.Overflow;
+            label.raycastTarget = false;
+            AddShadow(rect.gameObject);
+        }
+        return rect;
+    }
+
+    // The cursive font of the game's own menus.
+    private static TMP_FontAsset FindMenuFont()
+    {
+        TMP_FontAsset best = null;
+        TMP_Text[] all = Resources.FindObjectsOfTypeAll<TMP_Text>();
+        for (int i = 0; i < all.Length; i++)
+        {
+            TMP_Text t = all[i];
+            if (t == null || t.font == null || !t.gameObject.scene.IsValid()) continue;
+            best = t.font;
+            if (t.text == "Options" || t.text == "Back" || t.text == "Resume") break;
+        }
+        return best;
+    }
+
+    private static Font LoadFont()
+    {
+        try
+        {
+            var f = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            if (f != null) return f;
+        }
+        catch { }
+        try { return Font.CreateDynamicFontFromOSFont(new[] { "Snell Roundhand", "Georgia", "Helvetica" }, 64); }
+        catch { return null; }
+    }
+
+    private static void Stretch(RectTransform rect)
+    {
+        rect.anchorMin = Vector2.zero;
+        rect.anchorMax = Vector2.one;
+        rect.offsetMin = Vector2.zero;
+        rect.offsetMax = Vector2.zero;
+    }
+
+    private static RectTransform NewRect(string name, Transform parent)
+    {
+        var go = new GameObject(name, typeof(RectTransform));
+        go.transform.SetParent(parent, false);
+        return (RectTransform)go.transform;
+    }
+
+    // ------------------------------------------------------------------ shapes
+    // All shapes are signed distance functions in a 128 x 128 space (y goes up).
+
+    private static Sprite MakeSprite(int size, Func<Vector2, float> sdf)
+    {
+        var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        tex.wrapMode = TextureWrapMode.Clamp;
+        tex.filterMode = FilterMode.Bilinear;
+        var pixels = new Color32[size * size];
+        float s = size / 128f;
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                var p = new Vector2((x + 0.5f) / s, (y + 0.5f) / s);
+                float alpha = Mathf.Clamp01(0.5f - sdf(p) * s);
+                pixels[y * size + x] = new Color32(255, 255, 255, (byte)(alpha * 255f));
+            }
+        }
+        tex.SetPixels32(pixels);
+        tex.Apply();
+        return Sprite.Create(tex, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), 100f);
+    }
+
+    private static float Circle(Vector2 p, Vector2 c, float r)
+    {
+        return (p - c).magnitude - r;
+    }
+
+    private static float HandShape(Vector2 p)
+    {
+        float d = RoundedBox(p, new Vector2(64f, 52f), new Vector2(30f, 27f), 12f);
+        d = Mathf.Min(d, Capsule(p, new Vector2(43f, 76f), new Vector2(43f, 107f), 7f));
+        d = Mathf.Min(d, Capsule(p, new Vector2(57f, 78f), new Vector2(57f, 114f), 7f));
+        d = Mathf.Min(d, Capsule(p, new Vector2(71f, 78f), new Vector2(71f, 111f), 7f));
+        d = Mathf.Min(d, Capsule(p, new Vector2(85f, 73f), new Vector2(85f, 102f), 6.5f));
+        d = Mathf.Min(d, Capsule(p, new Vector2(38f, 57f), new Vector2(21f, 82f), 9f));
+        return d;
+    }
+
+    private static float SilhouetteShape(Vector2 p)
+    {
+        float d = Circle(p, new Vector2(64f, 112f), 11f);
+        d = Mathf.Min(d, RoundedBox(p, new Vector2(64f, 80f), new Vector2(15f, 21f), 9f));
+        d = Mathf.Min(d, Capsule(p, new Vector2(46f, 96f), new Vector2(43f, 56f), 6.5f));
+        d = Mathf.Min(d, Capsule(p, new Vector2(82f, 96f), new Vector2(85f, 56f), 6.5f));
+        d = Mathf.Min(d, Capsule(p, new Vector2(57f, 60f), new Vector2(57f, 14f), 7.5f));
+        d = Mathf.Min(d, Capsule(p, new Vector2(71f, 60f), new Vector2(71f, 14f), 7.5f));
+        return d;
+    }
+
+    private static float WrenchShape(Vector2 p)
+    {
+        float handle = Capsule(p, new Vector2(30f, 30f), new Vector2(82f, 82f), 9f);
+        float head = Circle(p, new Vector2(92f, 92f), 24f);
+        float notch = Circle(p, new Vector2(106f, 106f), 13f);
+        return Mathf.Min(handle, Mathf.Max(head, -notch));
+    }
+
+    private static float CrosshairShape(Vector2 p)
+    {
+        Vector2 c = new Vector2(64f, 64f);
+        float d = Mathf.Abs(Circle(p, c, 30f)) - 3.5f;
+        d = Mathf.Min(d, Capsule(p, new Vector2(64f, 18f), new Vector2(64f, 40f), 3.5f));
+        d = Mathf.Min(d, Capsule(p, new Vector2(64f, 88f), new Vector2(64f, 110f), 3.5f));
+        d = Mathf.Min(d, Capsule(p, new Vector2(18f, 64f), new Vector2(40f, 64f), 3.5f));
+        d = Mathf.Min(d, Capsule(p, new Vector2(88f, 64f), new Vector2(110f, 64f), 3.5f));
+        d = Mathf.Min(d, Circle(p, c, 4.5f));
+        return d;
+    }
+
+    private static float EyeShape(Vector2 p)
+    {
+        float lens = Mathf.Max(Circle(p, new Vector2(64f, 36f), 52f), Circle(p, new Vector2(64f, 92f), 52f));
+        float outline = Mathf.Abs(lens + 3f) - 3f;
+        float iris = Circle(p, new Vector2(64f, 64f), 15f);
+        return Mathf.Min(outline, iris);
+    }
+
+    private static float RoundedBox(Vector2 p, Vector2 center, Vector2 half, float radius)
+    {
+        Vector2 d = new Vector2(Mathf.Abs(p.x - center.x), Mathf.Abs(p.y - center.y)) - half + new Vector2(radius, radius);
+        return Mathf.Sqrt(Mathf.Max(d.x, 0f) * Mathf.Max(d.x, 0f) + Mathf.Max(d.y, 0f) * Mathf.Max(d.y, 0f))
+            + Mathf.Min(Mathf.Max(d.x, d.y), 0f) - radius;
+    }
+
+    private static float Capsule(Vector2 p, Vector2 a, Vector2 b, float radius)
+    {
+        Vector2 pa = p - a;
+        Vector2 ba = b - a;
+        float h = Mathf.Clamp01(Vector2.Dot(pa, ba) / Vector2.Dot(ba, ba));
+        return (pa - ba * h).magnitude - radius;
+    }
 }
